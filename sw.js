@@ -12,12 +12,14 @@
 // Jede Antwort bekommt COOP/COEP/CORP, falls der Server sie nicht setzt – damit
 // SharedArrayBuffer (input(), Stop) auch auf Hosts ohne eigene Header funktioniert.
 
-const VERSION = "30c4ce7c66"; // wird von tools/sw-version.mjs gesetzt
+const VERSION = "7b87959187"; // wird von tools/sw-version.mjs gesetzt
 const CORE_CACHE = `pyquest-core-${VERSION}`;
 const VENDOR_CACHE = "pyquest-vendor-p0.26.4-cm5.65.16-v1";
 const DEV = self.location.hostname === "localhost" || self.location.hostname === "127.0.0.1";
 
 // App-Dateien: beim Installieren vollständig gecacht
+// Icons liegen in /app-icons/, nicht in /icons/: Diesen Pfad belegt Apache (All-Inkl) mit einem
+// eigenen Alias, die Dateien liefern dort 404 und lassen die ganze Installation scheitern.
 const CORE = [
   "/",
   "/index.html",
@@ -26,8 +28,8 @@ const CORE = [
   "/datenschutz.html",
   "/eltern.html",
   "/app-config.js",
-  "/icons/icon-192.png",
-  "/icons/icon-512.png",
+  "/app-icons/icon-192.png",
+  "/app-icons/icon-512.png",
   "/src/css/design.css",
   "/src/css/app.css",
   "/src/js/app.js",
