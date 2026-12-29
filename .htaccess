@@ -21,6 +21,10 @@ AddCharset utf-8 .js .mjs .css .html .json .webmanifest
   Header set Cross-Origin-Opener-Policy "same-origin"
   Header set Cross-Origin-Embedder-Policy "require-corp"
   Header set Cross-Origin-Resource-Policy "same-origin"
+  # Nur eigene Skripte und Verbindungen. Gilt auch im Worker, in dem Lernprogramme laufen.
+  # 'wasm-unsafe-eval' braucht Pyodide. Wer Statistik oder Konten einschaltet (app-config.js),
+  # muss deren Adresse bei connect-src ergänzen. serve.py liest diese Zeile mit.
+  Header set Content-Security-Policy "default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self'; worker-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'self'"
   Header set X-Content-Type-Options "nosniff"
   Header set Referrer-Policy "strict-origin-when-cross-origin"
 

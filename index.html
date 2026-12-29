@@ -6,13 +6,7 @@
     <title>Codaluna – Python lernen</title>
     <meta name="description" content="Lerne Python Schritt für Schritt: echter Code direkt im Browser, offline nutzbar, ohne Anmeldung." />
     <!-- Theme früh setzen (kein Flackern) -->
-    <script>
-      (function () {
-        var theme = "dark";
-        try { theme = localStorage.getItem("pyquest.theme") || "dark"; } catch (e) {}
-        document.documentElement.dataset.theme = theme === "light" ? "light" : "dark";
-      })();
-    </script>
+    <script src="/src/js/theme-init.js"></script>
     <meta name="theme-color" content="#121110" />
     <link rel="manifest" href="/manifest.webmanifest" />
     <link rel="icon" href="/app-icons/icon-192.png" type="image/png" />

@@ -4,13 +4,7 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>Für Eltern und Lehrkräfte · Codaluna</title>
-    <script>
-      (function () {
-        var theme = "dark";
-        try { theme = localStorage.getItem("pyquest.theme") || "dark"; } catch (e) {}
-        document.documentElement.dataset.theme = theme === "light" ? "light" : "dark";
-      })();
-    </script>
+    <script src="/src/js/theme-init.js"></script>
     <meta name="theme-color" content="#121110" />
     <link rel="stylesheet" href="/src/css/design.css" />
     <link rel="stylesheet" href="/src/css/app.css" />
@@ -49,13 +43,6 @@
       <h2 data-i18n="parents.data.title"></h2>
       <div data-i18n-html="parents.data.text"></div>
     </main>
-    <script type="module">
-      import { initLocale, applyStatic, t } from "/src/js/i18n.js";
-      import { lumo } from "/src/js/companion.js";
-      initLocale();
-      applyStatic();
-      document.title = t("parents.title") + " · Codaluna";
-      document.getElementById("parents-lumo").innerHTML = lumo("happy", { size: 64 });
-    </script>
+    <script type="module" src="/src/js/parents.js"></script>
   </body>
 </html>

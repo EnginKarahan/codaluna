@@ -3,6 +3,7 @@
 
 Setzt die für SharedArrayBuffer nötigen Cross-Origin-Isolation-Header
 (input() und der Stop-Knopf brauchen sie) und schaltet das Caching ab.
+Die Content-Security-Policy kommt aus der .htaccess, damit lokal dieselbe gilt wie live.
 
 Start:  python3 serve.py            ->  http://localhost:8000
         python3 serve.py -p 8123    ->  anderer Port
@@ -13,9 +14,21 @@ import errno
 import functools
 import http.server
 import os
+import re
 import socketserver
 
 ROOT = os.path.dirname(os.path.abspath(__file__))
+
+
+def content_security_policy():
+    with open(os.path.join(ROOT, ".htaccess"), encoding="utf-8") as f:
+        found = re.search(r'^\s*Header set Content-Security-Policy "([^"]+)"', f.read(), re.M)
+    if not found:
+        raise SystemExit("Content-Security-Policy fehlt in .htaccess")
+    return found.group(1)
+
+
+CSP = content_security_policy()
 
 
 class Handler(http.server.SimpleHTTPRequestHandler):
@@ -33,6 +46,8 @@ class Handler(http.server.SimpleHTTPRequestHandler):
         self.send_header("Cross-Origin-Opener-Policy", "same-origin")
         self.send_header("Cross-Origin-Embedder-Policy", "require-corp")
         self.send_header("Cross-Origin-Resource-Policy", "same-origin")
+        self.send_header("Content-Security-Policy", CSP)
+        self.send_header("Vary", "Accept-Encoding,User-Agent")  # wie live (All-Inkl), betrifft den Offline-Cache
         self.send_header("Cache-Control", "no-store")
         super().end_headers()
 

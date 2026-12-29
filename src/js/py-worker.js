@@ -18,6 +18,22 @@ import { loadPyodide } from "/vendor/pyodide/pyodide.mjs";
 const FLUSH_MS = 33; // höchstens ~30 Ausgabe-Nachrichten pro Sekunde -> UI bleibt flüssig
 const FLUSH_CHARS = 64 * 1024;
 
+// Browserfunktionen, die Lernprogramme nicht brauchen. Über `import js` kämen sie sonst daran,
+// und ein geteilter Link könnte z. B. die App-Dateien im Cache des Service Workers austauschen.
+const LOCKED = [
+  "caches",
+  "indexedDB",
+  "fetch",
+  "XMLHttpRequest",
+  "WebSocket",
+  "WebTransport",
+  "EventSource",
+  "Worker",
+  "SharedWorker",
+  "BroadcastChannel",
+  "importScripts",
+];
+
 let py = null;
 let rt = null; // Python-Modul pqrt
 let ctrl = null; // Int32Array: [0] = Eingabe bereit, [1] = Länge (-1 = Abbruch)
@@ -64,6 +80,15 @@ function readLine() {
   return decoder.decode(data.slice(0, len));
 }
 
+// Entfernt die Zugänge auch von den Prototypen, damit niemand an das Original kommt.
+// Lässt sich einer nicht entfernen, wirft das (Modul = strict mode), und Python startet nicht.
+function lockDown() {
+  for (const name of LOCKED) {
+    for (let o = self; o; o = Object.getPrototypeOf(o)) delete o[name];
+    Object.defineProperty(self, name, { value: undefined });
+  }
+}
+
 async function boot(msg) {
   if (msg.ctrl) {
     ctrl = new Int32Array(msg.ctrl);
@@ -90,6 +115,7 @@ async function boot(msg) {
     py.FS.writeFile("/codaluna/pqrt.py", await res.text());
     py.runPython("import sys\nsys.path.insert(0, '/codaluna')\nimport pqrt");
     rt = py.pyimport("pqrt");
+    lockDown(); // ab hier läuft fremder Code, geladen ist alles
     self.postMessage({ type: "ready", shared: !!ctrl });
   } catch (e) {
     self.postMessage({ type: "boot-error", text: String((e && e.message) || e) });

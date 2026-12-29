@@ -144,7 +144,7 @@ Ein Browser-Test (Oberfläche, Editor, Ausführung, Stop, `input()`) liegt in `t
 1. `node tools/sw-version.mjs` (setzt die Cache-Version) und `npm test`.
 2. Dateien hochladen, z. B. per `rsync` – ohne `.git`, `tests/`, `tools/`, `docs/`, `backend/`,
    `serve.py`, `node_modules`.
-3. Der Server muss die Header aus `.htaccess` setzen (COOP/COEP) und `src/py/pqrt.py` als
+3. Der Server muss die Header aus `.htaccess` setzen (COOP/COEP, Content-Security-Policy) und `src/py/pqrt.py` als
    **Text** ausliefern (nicht ausführen). Kurzer Test:
    `curl -sI https://…/src/py/pqrt.py` → `200`, `Content-Type: text/plain`.
    Bei All-Inkl reicht `RemoveHandler` in der Haupt-`.htaccess` nicht (Fehler 500, die Datei

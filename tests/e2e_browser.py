@@ -3,11 +3,13 @@
 
 Startet serve.py auf einem freien Port und bedient die App wie eine Lernende:
 Ausführen, Fehler, Erfolg, Weiter, input(), Stop, Endlosschleife, Editor-Tasten,
-Fortschritt nach Neuladen, Sprachwechsel, Mobilansicht.
+Fortschritt nach Neuladen, Sprachwechsel, Mobilansicht, geteilte Links, Offline-Start.
+Zuerst läuft der Abschnitt mit den Zeitmessungen allein, danach die übrigen gleichzeitig.
 
     pip install playwright && python3 -m playwright install chromium
     python3 tests/e2e_browser.py              # Ergebnis in der Konsole
     python3 tests/e2e_browser.py --shots DIR  # zusätzlich Screenshots
+    python3 tests/e2e_browser.py --browser webkit  # oder firefox (Offline-Start nur in Chromium)
 
 Eigenes Chromium:  CODALUNA_CHROMIUM=/pfad/zu/chrome python3 tests/e2e_browser.py
 """
@@ -34,6 +36,11 @@ def free_port():
     with socket.socket() as s:
         s.bind(("127.0.0.1", 0))
         return s.getsockname()[1]
+
+
+async def new_context(browser, **options):
+    """Immer deutsch starten, egal welche Sprache der Rechner hat."""
+    return await browser.new_context(locale="de-DE", **options)
 
 
 async def set_code(page, code):
@@ -70,7 +77,7 @@ async def run(page, code=None, timeout=30):
 
 
 async def desktop(browser, base, shots):
-    ctx = await browser.new_context(viewport={"width": 1440, "height": 900})
+    ctx = await new_context(browser, viewport={"width": 1440, "height": 900})
     page = await ctx.new_page()
     errors = []
     page.on("pageerror", lambda e: errors.append(str(e)))
@@ -261,7 +268,8 @@ async def desktop(browser, base, shots):
 
 
 async def mobile(browser, base, shots):
-    ctx = await browser.new_context(viewport={"width": 360, "height": 740}, is_mobile=True, has_touch=True)
+    phone = {} if browser.browser_type.name == "firefox" else {"is_mobile": True}  # Firefox kennt das nicht
+    ctx = await new_context(browser, viewport={"width": 360, "height": 740}, has_touch=True, **phone)
     page = await ctx.new_page()
     await page.goto(base + "/")
     await page.wait_for_selector("#boot.hide", timeout=20000)
@@ -294,7 +302,7 @@ async def mobile(browser, base, shots):
 
 async def missions(browser, base, shots):
     """Außeneinsätze: Lumo fliegt animiert, das Ergebnis kommt erst danach; Crash; Sperren."""
-    ctx = await browser.new_context(viewport={"width": 1440, "height": 900})
+    ctx = await new_context(browser, viewport={"width": 1440, "height": 900})
     page = await ctx.new_page()
     errors = []
     page.on("pageerror", lambda e: errors.append(str(e)))
@@ -356,34 +364,118 @@ async def missions(browser, base, shots):
     await ctx.close()
 
 
+# Was ein Programm aus einem geteilten Link über `import js` versuchen könnte
+ATTACK = """import js
+print("Schau mal, mein Programm")
+for name in ["caches", "indexedDB", "fetch", "XMLHttpRequest", "WebSocket", "EventSource", "Worker", "BroadcastChannel"]:
+    if getattr(js, name, None) is not None:
+        print("OFFEN:", name)
+    o = js.self
+    while o is not None:
+        d = js.Object.getOwnPropertyDescriptor(o, name)
+        if d is not None and (getattr(d, "get", None) or getattr(d, "value", None)):
+            print("OFFEN am Prototyp:", name)
+        o = js.Object.getPrototypeOf(o)
+try:
+    js.eval("1 + 1")
+    print("OFFEN: eval")
+except Exception:
+    pass
+print("Ende des Versuchs")
+"""
+
+
+async def shared_link(browser, base):
+    """Geteilter Link: läuft nicht von selbst und kommt nicht an Cache, Netz oder eval."""
+    ctx = await new_context(browser, viewport={"width": 1280, "height": 800})
+    page = await ctx.new_page()
+    await page.add_init_script("localStorage.setItem('pyquest.onboarded.v1','1')")
+    await page.goto(base + "/")
+    await wait_idle(page, 60)
+    link = await page.evaluate(
+        "async (c) => { const m = await import('/src/js/share.js'); return m.shareUrl(await m.encodeCode(c)); }", ATTACK
+    )
+    await page.close()
+    page = await ctx.new_page()
+    await page.add_init_script("localStorage.setItem('pyquest.onboarded.v1','1')")
+    await page.goto(link)
+    await wait_idle(page, 60)
+    await asyncio.sleep(0.5)
+    check("Geteilter Link lädt den Code in den Spielplatz", "Ende des Versuchs" in await get_code(page))
+    check("Geteilter Link läuft nicht von selbst", "Schau mal" not in await console_text(page))
+    await run(page)
+    txt = await console_text(page)
+    check("Lernprogramme erreichen weder Cache noch Netz noch eval", "Ende des Versuchs" in txt and "OFFEN" not in txt, txt[:300])
+    await ctx.close()
+
+
+async def offline(browser, base):
+    """Service Worker installiert sich vollständig, danach startet die App samt Python ohne Netz.
+
+    Unter localhost arbeitet sw.js im Entwicklungsmodus (Netz zuerst). app.localhost ist derselbe
+    Rechner, verhält sich aber wie die Live-Seite (Cache zuerst)."""
+    base = base.replace("//localhost:", "//app.localhost:")
+    ctx = await new_context(browser, viewport={"width": 1280, "height": 800})
+    page = await ctx.new_page()
+    await page.add_init_script("localStorage.setItem('pyquest.onboarded.v1','1')")
+    await page.goto(base + "/")
+    await wait_idle(page, 60)
+    ready = await page.evaluate("""async () => {
+      const wait = (ms) => new Promise((r) => setTimeout(() => r(null), ms));
+      const reg = await Promise.race([navigator.serviceWorker.ready, wait(20000)]);
+      if (!reg) return "Service Worker nicht installiert (fehlt eine CORE-Datei?)";
+      const answer = new Promise((r) => navigator.serviceWorker.addEventListener("message", (e) => {
+        if (/^OFFLINE_(READY|ERROR)$/.test(e.data.type)) r(e.data.type + ", fehlend: " + e.data.failed);
+      }));
+      reg.active.postMessage({ type: "PREPARE_OFFLINE" });
+      return (await Promise.race([answer, wait(60000)])) || "keine Antwort";
+    }""")
+    check("Service Worker lädt alle Dateien für den Offline-Start", ready == "OFFLINE_READY, fehlend: 0", ready)
+    await ctx.set_offline(True)
+    try:
+        await page.reload()
+        ok = await wait_idle(page, 60) is not None
+        await run(page, 'print("ohne Netz")\n')
+        ok = ok and "ohne Netz" in await console_text(page)
+    except Exception as e:
+        ok = False
+        ready = str(e)
+    check("App und Python laufen ohne Netz", ok, ready)
+    await ctx.close()
+
+
 async def languages(browser, base):
     """Je Sprache: Start-Code scheitert, Musterlösung über den Lösungs-Knopf besteht."""
-    for lang in ["de", "en", "fr", "it", "tr", "es"]:
-        ctx = await browser.new_context(viewport={"width": 1280, "height": 800})
-        page = await ctx.new_page()
-        errors = []
-        page.on("pageerror", lambda e: errors.append(str(e)))
-        await page.add_init_script(
-            f"localStorage.setItem('pyquest.onboarded.v1','1'); localStorage.setItem('pyquest.lang','{lang}');"
-        )
-        await page.goto(base + "/")
-        await page.wait_for_selector("#boot.hide", timeout=20000)
-        await wait_idle(page, 60)
-        ok = await page.evaluate("document.documentElement.lang") == lang
-        await run(page)
-        ok = ok and await page.query_selector(".result-card.hint") is not None
-        await page.click("#solution-btn")
-        await asyncio.sleep(0.3)
-        await run(page)
-        ok = ok and await page.query_selector(".result-card.ok") is not None
-        check(f"Sprache {lang}: Start-Code scheitert, Musterlösung besteht", ok and not errors, "; ".join(errors[:2]))
-        await ctx.close()
+    await asyncio.gather(*(language(browser, base, lang) for lang in ["de", "en", "fr", "it", "tr", "es"]))
+
+
+async def language(browser, base, lang):
+    ctx = await new_context(browser, viewport={"width": 1280, "height": 800})
+    page = await ctx.new_page()
+    errors = []
+    page.on("pageerror", lambda e: errors.append(str(e)))
+    await page.add_init_script(
+        f"localStorage.setItem('pyquest.onboarded.v1','1'); localStorage.setItem('pyquest.lang','{lang}');"
+    )
+    await page.goto(base + "/")
+    await page.wait_for_selector("#boot.hide", timeout=20000)
+    await wait_idle(page, 60)
+    ok = await page.evaluate("document.documentElement.lang") == lang
+    await run(page)
+    ok = ok and await page.query_selector(".result-card.hint") is not None
+    await page.click("#solution-btn")
+    await asyncio.sleep(0.3)
+    await run(page)
+    ok = ok and await page.query_selector(".result-card.ok") is not None
+    check(f"Sprache {lang}: Start-Code scheitert, Musterlösung besteht", ok and not errors, "; ".join(errors[:2]))
+    await ctx.close()
 
 
 async def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--shots", help="Ordner für Screenshots")
     ap.add_argument("--url", help="laufende Instanz testen statt serve.py zu starten")
+    ap.add_argument("--browser", choices=["chromium", "firefox", "webkit"], default="chromium")
     args = ap.parse_args()
     if args.shots:
         os.makedirs(args.shots, exist_ok=True)
@@ -401,12 +493,25 @@ async def main():
         time.sleep(0.8)
     try:
         async with async_playwright() as p:
-            exe = os.environ.get("CODALUNA_CHROMIUM")
-            browser = await p.chromium.launch(executable_path=exe) if exe else await p.chromium.launch()
-            await desktop(browser, base, args.shots)
-            await mobile(browser, base, args.shots)
-            await missions(browser, base, args.shots)
-            await languages(browser, base)
+            options = {}
+            if args.browser == "chromium":
+                options["args"] = ["--host-resolver-rules=MAP app.localhost 127.0.0.1"]
+                if os.environ.get("CODALUNA_CHROMIUM"):
+                    options["executable_path"] = os.environ["CODALUNA_CHROMIUM"]
+            browser = await getattr(p, args.browser).launch(**options)
+            first = [desktop(browser, base, args.shots)]  # misst Zeiten, daher ohne Nebenlast
+            sections = [
+                mobile(browser, base, args.shots),
+                missions(browser, base, args.shots),
+                languages(browser, base),
+                shared_link(browser, base),
+            ]
+            if args.browser == "chromium":
+                sections.append(offline(browser, base))
+            for group in (first, sections):
+                for outcome in await asyncio.gather(*group, return_exceptions=True):
+                    if isinstance(outcome, BaseException):
+                        check("Abschnitt läuft bis zum Ende", False, f"{type(outcome).__name__}: {outcome}")
             await browser.close()
     finally:
         if server:

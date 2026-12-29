@@ -12,9 +12,12 @@
 // Jede Antwort bekommt COOP/COEP/CORP, falls der Server sie nicht setzt – damit
 // SharedArrayBuffer (input(), Stop) auch auf Hosts ohne eigene Header funktioniert.
 
-const VERSION = "7b87959187"; // wird von tools/sw-version.mjs gesetzt
+const VERSION = "f1f41fef7a"; // wird von tools/sw-version.mjs gesetzt
 const CORE_CACHE = `pyquest-core-${VERSION}`;
 const VENDOR_CACHE = "pyquest-vendor-p0.26.4-cm5.65.16-v1";
+// Der Server schickt "Vary: User-Agent". Ohne ignoreVary passt kein Eintrag, den addAll() ohne diese
+// Angabe abgelegt hat, zu einer Anfrage der Seite – die App liefe dann nur mit Netz.
+const MATCH = { ignoreVary: true };
 const DEV = self.location.hostname === "localhost" || self.location.hostname === "127.0.0.1";
 
 // App-Dateien: beim Installieren vollständig gecacht
@@ -33,6 +36,8 @@ const CORE = [
   "/src/css/design.css",
   "/src/css/app.css",
   "/src/js/app.js",
+  "/src/js/theme-init.js",
+  "/src/js/parents.js",
   "/src/js/auth.js",
   "/src/js/badges.js",
   "/src/js/companion.js",
@@ -132,7 +137,7 @@ function isolate(res) {
 
 async function fromCacheFirst(req, cacheName, cacheKey) {
   const cache = await caches.open(cacheName);
-  const hit = await cache.match(cacheKey || req, { ignoreSearch: req.mode === "navigate" });
+  const hit = await cache.match(cacheKey || req, { ...MATCH, ignoreSearch: req.mode === "navigate" });
   if (hit) return hit;
   const res = await fetch(req);
   if (res && res.ok && res.type === "basic") cache.put(cacheKey || req, res.clone());
@@ -145,7 +150,7 @@ async function fromNetworkFirst(req, cacheName) {
     if (res && res.ok && res.type === "basic") (await caches.open(cacheName)).put(req, res.clone());
     return res;
   } catch (err) {
-    const hit = await caches.match(req, { ignoreSearch: req.mode === "navigate" });
+    const hit = await caches.match(req, { ...MATCH, ignoreSearch: req.mode === "navigate" });
     if (hit) return hit;
     throw err;
   }
@@ -183,7 +188,7 @@ async function prepareOffline(client) {
   for (const [cacheName, url] of jobs) {
     try {
       const cache = await caches.open(cacheName);
-      if (!(await cache.match(url))) {
+      if (!(await cache.match(url, MATCH))) {
         const res = await fetch(url, { cache: "no-cache" });
         if (res && res.ok) await cache.put(url, res.clone());
         else failed++;
@@ -202,8 +207,8 @@ async function offlineStatus(client) {
   const core = await caches.open(CORE_CACHE);
   const vendor = await caches.open(VENDOR_CACHE);
   let missing = 0;
-  for (const u of CORE) if (!(await core.match(u))) missing++;
-  for (const u of VENDOR) if (!(await vendor.match(u))) missing++;
+  for (const u of CORE) if (!(await core.match(u, MATCH))) missing++;
+  for (const u of VENDOR) if (!(await vendor.match(u, MATCH))) missing++;
   if (client) client.postMessage({ type: "OFFLINE_STATUS", ready: missing === 0, missing });
 }
 
