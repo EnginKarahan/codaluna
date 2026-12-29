@@ -157,6 +157,8 @@ export default {
         else:
             print("Dir fehlen noch", 100 - punkte, "Punkte.")
       `,
+      'punkte = int(input("Punkte? "))\nif punkte >= 100:\n    print(f"Level geschafft mit {punkte} Punkten!")\nelse:\n    print("Fast!")\n',
+      'punkte = int(input("Punkte? "))\nif punkte >= 100:\n    print("Geschafft")\nelse:\n    print("Fast!")\nprint("Deine Punkte:", punkte)\n',
     ],
     wrong: [
       {
@@ -483,13 +485,17 @@ export default {
   },
 
   "s3-l1": {
-    right: ['essen = ["Pizza", "Döner", "Sushi", "Pasta"]\nprint(essen)\nprint(essen[0])\n', "zahlen = [3, 1, 4]\nprint(zahlen)\nprint(zahlen[0])\n"],
+    right: ['essen = ["Pizza", "Döner", "Sushi", "Pasta"]\nprint(essen)\nprint(essen[0])\n', "zahlen = [3, 1, 4]\nprint(zahlen)\nprint(zahlen[0])\n",
+      'team = ["Mia", "Can", "Ida"]\nprint("Mein Team:", team)\nprint("Erster:", team[0])\n',
+      'team = ["Mia", "Can", "Ida"]\nprint(f"Team: {team}")\nprint(f"Ganz vorne: {team[0]}!")\n'],
     wrong: [
       { code: "# Erstelle eine Liste mit mindestens 3 Dingen\n# Gib die Liste aus und danach den ersten Eintrag\n", expect: "fb.needList" },
       { code: 'essen = ["Pizza", "Döner"]\nprint(essen)\nprint(essen[0])\n', expect: "fb.needList" },
       { code: 'essen = ["Pizza", "Döner", "Sushi"]\nprint(essen[0])\n', expect: "printList" },
       { code: 'essen = ["Pizza", "Döner", "Sushi"]\nprint(essen)\nprint(essen[1])\n', expect: "printFirst" },
       { code: 'essen = ["Pizza", "Döner", "Sushi"]\nprint(essen)\nprint(essen[3])\n', expect: "error:IndexError" },
+      { code: 'essen = ["Eis", "Eistee", "Sushi"]\nprint(essen)\nprint("Erstes:", essen[1])\n', expect: "printFirst" },
+      { code: 'essen = ["Pizza", "Döner", "Sushi"]\nprint("Meine Liste:", essen)\n', expect: "printFirst" },
       { code: 'essen = "Pizza", "Döner", "Sushi"\nprint(essen)\n', expect: "fb.needList" },
     ],
     expertRight: ['l = ["a", "b", "c", "d"]\nprint(len(l), l[-1])\n'],
@@ -612,6 +618,7 @@ export default {
   },
 
   "s4-l1": {
+    inputs: Array(25).fill(""), // nur die Variante mit input() in der Schleife fragt danach
     right: [
       py`
         import random
@@ -623,6 +630,8 @@ export default {
             runde += 1
         print("Game Over")
       `,
+      'import random\nenergie = 20\nrunde = 1\nwhile energie > 0:\n    energie -= random.randint(1, 6)\n    print("Runde", runde, "Energie", energie)\n    runde += 1\nprint("Game Over nach", runde - 1, "Runden")\n',
+      'import random\nenergie = 20\nrunde = 1\nwhile energie > 0:\n    energie -= random.randint(1, 6)\n    print("Runde", runde, "Energie", energie)\n    input("Weiter mit Enter")\n    runde += 1\nprint("Game Over")\n',
     ],
     wrong: [
       {
@@ -669,6 +678,11 @@ export default {
           print("Game Over")
           print("Überlebt:", runde, "Runden")
         `,
+        expect: "count4",
+      },
+      // die Lösung der Hauptaufgabe allein reicht nicht: Dort steht „Runde 4“ nur in der Schleife
+      {
+        code: 'import random\nenergie = 20\nrunde = 1\nwhile energie > 0:\n    schaden = random.randint(1, 6)\n    energie = energie - schaden\n    print(f"Runde {runde}: -{schaden} → Energie {energie}")\n    runde = runde + 1\nprint("Game Over")\n',
         expect: "count4",
       },
     ],
@@ -764,7 +778,9 @@ export default {
   },
 
   "s4-l4": {
-    right: ['temps = [21, 25, 19, 28, 23, 24]\nschnitt = sum(temps) / len(temps)\nprint(f"Max: {max(temps)}, Schnitt: {schnitt}")\n'],
+    right: ['temps = [21, 25, 19, 28, 23, 24]\nschnitt = sum(temps) / len(temps)\nprint(f"Max: {max(temps)}, Schnitt: {schnitt}")\n',
+      "temps = [21, 25, 19, 28, 23, 24]\nprint(max(temps))\nprint(round(sum(temps) / len(temps), 1))\n",
+      'temps = [21, 25, 19, 28, 23, 24]\nprint(max(temps))\nprint(f"Schnitt: {sum(temps) / len(temps):.2f}")\n'],
     wrong: [
       { code: "temps = [21, 25, 19, 28, 23, 24]\n# Gib die höchste Temperatur und den Durchschnitt aus\n", expect: "useMax" },
       { code: "temps = [21, 25, 19, 28, 23, 24]\nprint(28)\nprint(23.333333333333332)\n", expect: "useMax" },
@@ -772,7 +788,7 @@ export default {
       { code: "temps = [21, 25, 19, 28, 23, 24]\nprint(max(temps))\nprint(sum(temps) / 5)\n", expect: "useSumLen" },
       { code: "temps = [21, 25, 19, 28, 23, 24]\nprint(min(temps))\nprint(sum(temps) / len(temps))\n", expect: "useMax" },
       { code: "temps = [21, 25, 19, 28, 23, 24]\nprint(max(temps))\nprint(sum(temps) / len(temps) + 1)\n", expect: "average" },
-      { code: "temps = [21, 25, 19, 28, 23, 24]\nprint(max(temps))\nprint(round(sum(temps) / len(temps), 1))\n", expect: "average" },
+      { code: "temps = [21, 25, 19, 28, 23, 24]\nprint(max(temps))\nprint(round(sum(temps) / len(temps)))\n", expect: "average" },
     ],
     expertRight: ["temps = [21, 25, 19, 28, 23, 24]\nprint(round(sum(temps) / len(temps), 1))\nn = 0\nfor t in temps:\n    if t > 22:\n        n += 1\nprint(n)\n"],
     expertWrong: [

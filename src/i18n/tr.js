@@ -118,6 +118,7 @@ export default {
   "workshop.light.ice": "Buz",
 
   "editor.aria": "Kod editörü: Python programını buraya yazıyorsun",
+  "editor.leave": "Esc, sonra Tab: editörden çık",
   "editor.saved": "Kaydedildi. Bu arada Codaluna kodunu otomatik olarak da kaydeder.",
 
   "lesson.taskHeading": "Görevin",
@@ -184,7 +185,7 @@ export default {
   "fb.droneWorlds": "Başka bir buz dünyasında Lumo hedefe varamadı. Yol farklı göründüğünde de programın çalışıyor mu? Lumo'nun orada nasıl uçtuğunu aşağıda görebilirsin.",
   "stage.failedWorld": "Lumo gizli test dünyalarından birinde böyle uçtu:",
   "fb.testTimeout": "Başka değerlerle yapılan kontrolde programın çok uzun sürdü. Sonsuz bir döngüye mi takıldı?",
-  "fb.testExhausted": "Kontrol sırasında programın beklenenden daha çok girdi istedi. Döngün doğru yerde bitiyor mu?",
+  "fb.testExhausted": "Kontrol sırasında programın beklenenden daha çok girdi istedi. Görev bu kadar çok <code>input()</code> gerektiriyor mu? Biri döngünün içindeyse: Döngün doğru yerde bitiyor mu?",
   "fb.testError": "Başka değerlerle yapılan kontrolde bir hata oluştu ({err}). Programın başka girdilerle de çalışıyor mu?",
 
   "err.details": "Teknik ayrıntılar",
@@ -486,7 +487,7 @@ export default {
   "ob.step4.text": "Programının çıktısı burada görünür. Bir şey ters giderse anlaşılır bir açıklama da burada çıkar.",
   "ob.step5.title": "Öğrenme yolun",
   "ob.step5.text": "Bu senin öğrenme yolun. Bir dersi çözünce bir sonraki açılır. En üstte de serbestçe deneme yapabileceğin oyun alanı seni bekliyor.",
-  "ob.step5.textMobile": "ile bütün dersleri ve oyun alanını içeren öğrenme yolunu açarsın.",
+  "ob.step5.textMobile": "☰ ile bütün dersleri ve oyun alanını içeren öğrenme yolunu açarsın.",
   "ob.step6.title": "XP, seviye ve rozetler",
   "ob.step6.text": "Her ders için XP kazanırsın. Burada seviyeni, haftalık hedefini ve rozetlerini görürsün. Gizli olanları da.",
 
@@ -504,7 +505,10 @@ export default {
   "backup.resetConfirm": "Bütün ilerlemen (dersler, XP, rozetler ve kodun) gerçekten silinsin mi? Bu işlem geri alınamaz.",
   "backup.resetOk": "Hepsini sil",
   "backup.resetDone": "İlerleme silindi. Yepyeni bir başlangıç!",
+  "backup.mergeText": "Burada zaten ilerlemen var. Dosya buna eklenir, hiçbir şey kaybolmaz. Bir derste iki kod varsa buradaki kalır. Bunu geri alamazsın.",
+  "backup.mergeOk": "Ekle",
   "backup.imported": "İlerleme yüklendi!",
+  "save.failed": "Tarayıcın şu anda hiçbir şey kaydetmiyor. Kapatınca ilerlemen kaybolur – onu dosya olarak kaydet.",
   "backup.importError": "Bu dosya bir Codaluna ilerleme dosyası değil.",
   "backup.fileName": "ilerleme",
 
@@ -552,8 +556,8 @@ export default {
   "diploma.download": "Resim olarak kaydet",
   "diploma.view": "Diplomayı gör",
 
-  "legal.impressum": "Künye",
-  "legal.datenschutz": "Gizlilik",
+  "legal.impressum": "Künye (Almanca)",
+  "legal.datenschutz": "Gizlilik (Almanca)",
   "legal.privacyPolicy": "Gizlilik Politikası",
   "legal.parents": "Ebeveynler için",
   "parents.back": "← Codaluna'ya geri dön",

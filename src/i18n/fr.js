@@ -118,6 +118,7 @@ export default {
   "workshop.light.ice": "Glace",
 
   "editor.aria": "Éditeur de code : c'est ici que tu écris ton programme Python",
+  "editor.leave": "Échap, puis Tab : quitter l'éditeur",
   "editor.saved": "Enregistré – Codaluna sauvegarde aussi ton code automatiquement.",
 
   "lesson.taskHeading": "Ta mission",
@@ -184,7 +185,7 @@ export default {
   "fb.droneWorlds": "Sur un autre champ de glace, Lumo n'est pas arrivé au but. Ton programme marche-t-il aussi quand le chemin est différent ? En dessous, tu vois comment Lumo a volé là-bas.",
   "stage.failedWorld": "Voici comment Lumo a volé sur l'un des champs de glace de test cachés :",
   "fb.testTimeout": "Pendant la vérification avec d'autres valeurs, ton programme a tourné trop longtemps. Serait-il coincé dans une boucle infinie ?",
-  "fb.testExhausted": "Pendant la vérification, ton programme a demandé plus de saisies que prévu. Est-ce que ta boucle s'arrête correctement ?",
+  "fb.testExhausted": "Pendant la vérification, ton programme a demandé plus de saisies que prévu. L'exercice a-t-il besoin d'autant de <code>input()</code> ? Et s'il y en a un dans une boucle : est-ce qu'elle s'arrête correctement ?",
   "fb.testError": "Pendant la vérification avec d'autres valeurs, une erreur s'est produite ({err}). Ton programme marche-t-il aussi avec d'autres saisies ?",
 
   "err.details": "Détails techniques",
@@ -504,7 +505,10 @@ export default {
   "backup.resetConfirm": "Vraiment effacer toute ta progression – leçons, XP, badges et ton code ? Impossible de revenir en arrière.",
   "backup.resetOk": "Tout effacer",
   "backup.resetDone": "Progression effacée – nouveau départ !",
+  "backup.mergeText": "Tu as déjà une progression ici. Le fichier y sera ajouté, rien ne se perd. Si une leçon a du code des deux côtés, celui d'ici reste. Tu ne pourras pas annuler.",
+  "backup.mergeOk": "Ajouter",
   "backup.imported": "Progression chargée !",
+  "save.failed": "Ton navigateur n'enregistre rien en ce moment. Ta progression sera perdue à la fermeture – sauvegarde-la dans un fichier.",
   "backup.importError": "Ce fichier n'est pas une progression Codaluna.",
   "backup.fileName": "progression",
 
@@ -552,8 +556,8 @@ export default {
   "diploma.download": "Enregistrer en image",
   "diploma.view": "Voir le diplôme",
 
-  "legal.impressum": "Mentions légales",
-  "legal.datenschutz": "Confidentialité",
+  "legal.impressum": "Mentions légales (en allemand)",
+  "legal.datenschutz": "Confidentialité (en allemand)",
   "legal.privacyPolicy": "politique de confidentialité",
   "legal.parents": "Pour les parents",
   "parents.back": "← Retour à Codaluna",

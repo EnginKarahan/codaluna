@@ -11,7 +11,8 @@
 //
 // Lektions-Schema:
 //   id, type ("lesson" | "boss" | "final"), title, story (Missions-Aufhänger, 1–2 Sätze),
-//   requires? (Lektion des Hauptkurses, die vorher erledigt sein muss), intro (HTML), taskHtml, hints[],
+//   requires? (Lektion des Hauptkurses, die vorher erledigt sein muss),
+//   repair? (Fehler finden ist die Aufgabe: Fehlerkarte ohne „Übernehmen“, gilt im Strang "glitch" immer), intro (HTML), taskHtml, hints[],
 //   starterCode, solution, xp,
 //   tests?: [{inputs, fill, seed, randint, probe}]   versteckte Testläufe
 //   check(r) -> need(...)                              siehe content/lib/check-kit.js
@@ -41,6 +42,22 @@ const dicts = (t, min = 1) =>
     : [];
 const increasing = (a) => a.length >= 2 && a.every((x, i) => i === 0 || x > a[i - 1]);
 const decreasing = (a) => a.length >= 2 && a.every((x, i) => i === 0 || x < a[i - 1]);
+// Vergleicht eine Prüfung Variablen aus einem Prüflauf mit der Ausgabe, dann mit der Ausgabe
+// desselben Laufs (T(r).lines, nicht r.lines): Mit input() unterscheiden sich die Läufe.
+// Text ohne die Zahlen darin: „Runde 3“ und „Runde 4“ gelten als dieselbe Zeile
+const wording = (s) => String(s).replace(/-?\d+(?:[.,]\d+)?/g, "#");
+// Zeilen nach der letzten Schleifenrunde: das Ende der Ausgabe, dessen Wortlaut nur einmal vorkommt
+const outro = (t) => {
+  const all = t.lines.map(wording);
+  let from = all.length;
+  while (from > 0 && all.filter((l) => l === all[from - 1]).length === 1) from--;
+  return t.lines.slice(from);
+};
+// Kommt der Wert als ganzes Wort in der Zeile vor? („Eis“ steckt nicht in „Eistee“)
+const mentions = (line, value) => {
+  const text = String(value).replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  return new RegExp(`(?<![\\p{L}\\p{N}])${text}(?![\\p{L}\\p{N}])`, "u").test(line);
+};
 const lineHas = (r, value) => r.lines.some((l) => l.includes(String(value)));
 const containsRun = (seq, run) => {
   for (let i = 0; i + run.length <= seq.length; i++) if (run.every((x, j) => seq[i + j] === x)) return true;
@@ -587,7 +604,7 @@ machst du daraus eine ganze Zahl, mit der Python vergleichen und rechnen kann:</
               R.tests(r),
               [T(r, 1).lines.length > 0, "noElseOutput"],
               [T(r, 0).out !== T(r, 1).out, "sameOutput"],
-              [T(r, 2).out === T(r, 0).out, "boundary"]
+              [wording(T(r, 2).out) === wording(T(r, 0).out), "boundary"] // die Punktzahl selbst darf dastehen
             ),
           feedback: {
             noElseOutput: "Bei 50 Punkten erscheint noch nichts. Gib im <code>else</code>-Block eine Nachricht aus.",
@@ -1076,8 +1093,8 @@ print(playlist[0])   # der erste Eintrag</code></pre>
               R.list(r, 3),
               R.print(r),
               R.tests(r),
-              [r.lines.some((l) => l.trim().startsWith("[")), "printList"],
-              [lists(T(r), 3).some((l) => r.lines.some((x) => x.trim() === String(l[0]))), "printFirst"]
+              [r.lines.some((l) => /\[.*\]/.test(l)), "printList"],
+              [lists(T(r), 3).some((l) => T(r).lines.some((x) => !/\[.*\]/.test(x) && mentions(x, l[0]))), "printFirst"]
             ),
           feedback: {
             printList: "Gib die ganze Liste mit <code>print(…)</code> aus.",
@@ -1101,7 +1118,7 @@ print(playlist[0])   # der erste Eintrag</code></pre>
                 [r.call("len") > 0, "useLen"],
                 [r.ast.negIndex > 0, "useNeg"],
                 R.tests(r),
-                [lists(T(r), 1).some((l) => r.num(l.length) && lineHas(r, l[l.length - 1])), "printBoth"]
+                [lists(T(r), 1).some((l) => hasNumber(T(r).out, l.length) && lineHas(T(r), l[l.length - 1])), "printBoth"]
               ),
             feedback: {
               useLen: "Nutze <code>len(liste)</code> für die Anzahl.",
@@ -1151,7 +1168,7 @@ Liste. Solche Methoden verändern die Liste direkt – deshalb steht vor dem Pun
               [!/\bNone\b/.test(r.out), "sortNone"],
               R.tests(r),
               [lists(T(r), 3).length > 0, "threeNames"],
-              [lists(T(r), 3).some((l) => printedSorted(l, r.out)), "sorted"]
+              [lists(T(r), 3).some((l) => printedSorted(l, T(r).out)), "sorted"]
             ),
           feedback: {
             useAppend: 'Füge mit <code>team.append("Name")</code> jemanden hinzu.',
@@ -1216,7 +1233,7 @@ wählen – <code>for x in songs</code> ginge genauso, aber ein sprechender Name
               [(r.ast.callsInLoop.print || 0) > 0, "printInLoop"],
               R.tests(r),
               [
-                lists(T(r), 3).some((l) => l.every((x) => r.lines.some((line) => line.includes(String(x)))) && r.lines.length >= l.length),
+                lists(T(r), 3).some((l) => l.every((x) => T(r).lines.some((line) => line.includes(String(x)))) && T(r).lines.length >= l.length),
                 "eachItem",
               ]
             ),
@@ -1446,7 +1463,7 @@ print(held["level"])   # 3</code></pre>
               [r.ast.strKeys >= 2, "accessByKey"],
               R.print(r),
               R.tests(r),
-              [dicts(T(r), 3).some((d) => Object.values(d).filter((v) => lineHas(r, v)).length >= 2), "printValues"]
+              [dicts(T(r), 3).some((d) => Object.values(d).filter((v) => lineHas(T(r), v)).length >= 2), "printValues"]
             ),
           feedback: {
             accessByKey: 'Hol dir zwei Werte über ihren Schlüssel: <code>held["name"]</code>.',
@@ -1669,9 +1686,10 @@ dauert.</p>`,
               [(r.ast.callsInLoop.randint || 0) > 0, "randomInLoop"],
               R.tests(r),
               [r.tests.every((t) => t.lines.length >= 5), "rounds"],
+              // Nach der Schleife steht in jedem Spiel dasselbe, eine Rundenzahl darf dabei sein
               [
-                new Set(r.tests.map((t) => t.lines[t.lines.length - 1])).size === 1 &&
-                  r.tests.every((t) => t.lines.filter((l) => l === t.lines[t.lines.length - 1]).length === 1),
+                r.tests.every((t) => outro(t).length > 0) &&
+                  new Set(r.tests.map((t) => wording(t.lines[t.lines.length - 1]))).size === 1,
                 "gameOver",
               ]
             ),
@@ -1704,8 +1722,9 @@ erhöht. Was steht also nach 4 Runden in <code>runde</code>?</p>`,
               need(
                 R.tests(r),
                 [r.tests.every((t) => t.lines.length > 0), "rounds"],
-                [hasNumber(T(r).lines.slice(-2).join(" "), 4), "count4"],
-                [hasNumber(T(r, 1).lines.slice(-2).join(" "), 20), "count20"]
+                // nur nach der Schleife zählen: „Runde 4“ steht ohnehin in der letzten Runde
+                [hasNumber(outro(T(r)).join(" "), 4), "count4"],
+                [hasNumber(outro(T(r, 1)).join(" "), 20), "count20"]
               ),
             feedback: {
               rounds: "Gib am Ende aus, wie viele Runden es waren.",
@@ -1958,7 +1977,7 @@ print("Niedrigste Temperatur:", min(temps))</code></pre>
               [r.call("max") > 0, "useMax"],
               [r.call("sum") > 0 && r.call("len") > 0, "useSumLen"],
               [r.num(28), "max28"],
-              [r.num(140 / 6), "average"]
+              [numbers(r.out).some((n) => Math.abs(n - 140 / 6) < 0.05), "average"] // auch auf 23.3 gerundet
             ),
           feedback: {
             useMax: "Nutze <code>max(temps)</code> für die höchste Temperatur.",
@@ -1997,6 +2016,7 @@ warm war.</p>`,
         },
         {
           id: "s4-l5",
+          repair: true,
           title: "Fehler finden (Debuggen)",
           story: "Ein letzter Glitch blockiert die Zentrale: Drei Fehler stecken im Code. Repariere sie, und die Station ist frei.",
           intro: `

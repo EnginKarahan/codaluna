@@ -9,7 +9,7 @@ import assert from "node:assert/strict";
 import { loadRuntime } from "./lib/runtime.mjs";
 import { explainError } from "/src/js/errors.js";
 import { applyFix } from "/src/js/fixes.js";
-import { progress, sanitize, localDay, weekStart } from "/src/js/progress.js";
+import { progress, readBackup, sanitize, localDay, weekStart } from "/src/js/progress.js";
 import { mergeProgress } from "/src/js/sync.js";
 import { createCourse, SANDBOX_ID } from "/src/js/course.js";
 import { awardBadges, badgeList, SECRETS } from "/src/js/badges.js";
@@ -123,6 +123,12 @@ const FIX_CASES = [
   ["def gruss:\n    pass\n", "errx.defParens", "def gruss():"],
   ['print"Hallo")\n', "errx.missingOpenParen", 'print("Hallo")'],
   ["x = 5\nif x = 5:\n    pass\n", "errx.compareEq", "if x == 5:"],
+  ["print(5 = 5)\n", "errx.compareEq", "print(5 == 5)"],
+  ['print(end="", 5 = 5)\n', "errx.compareEq", 'print(end="", 5 == 5)'],
+  ["x = 5\nok = (x = 5)\n", "errx.compareEq", "ok = (x == 5)"],
+  ["x = 5\nprint(x = 5)\n", "errx.compareEq", "print(x == 5)"],
+  ['name = "Ada"\nprint(name = "Ada")\n', "errx.compareEq", 'print(name == "Ada")'],
+  ['print("a", ende="")\n', "err.TypeError.hint", null],
   ["5 = x\n", "errx.assignSwap", "x = 5"],
   ["x = 3\ny = 2x + 1\n", "errx.implicitMul", "y = 2 * x + 1"],
   ["1spieler = 5\n", "errx.digitName", "spieler1 = 5"],
@@ -367,10 +373,30 @@ test("Werkstatt und Entdeckungen von Paket 2", () => {
 
 test("Fortschritt: Import prüft das Format", () => {
   progress.data = sanitize({});
-  assert.throws(() => progress.importJSON("[1,2,3]"));
-  assert.throws(() => progress.importJSON('{"hallo": 1}'));
-  progress.importJSON(JSON.stringify({ completed: { "s1-l1": "2026-10-01" } }));
+  assert.throws(() => readBackup("[1,2,3]"));
+  assert.throws(() => readBackup('{"hallo": 1}'));
+  assert.equal(progress.started, false);
+  progress.data.owner = "konto-1";
+  progress.adopt(readBackup(JSON.stringify({ completed: { "s1-l1": "2026-10-01" }, owner: "fremd" })));
   assert.ok(progress.isDone("s1-l1"));
+  assert.equal(progress.data.owner, "konto-1", "das Konto bleibt dasselbe");
+  assert.equal(progress.started, true);
+});
+
+test("Fortschritt: gescheitertes Speichern wird gemeldet", () => {
+  const before = globalThis.localStorage;
+  const states = [];
+  progress.onSaveState = (ok) => states.push(ok);
+  try {
+    globalThis.localStorage = { setItem() { throw new Error("QuotaExceededError"); } };
+    progress.save();
+    globalThis.localStorage = { setItem() {} };
+    progress.save();
+  } finally {
+    progress.onSaveState = null;
+    globalThis.localStorage = before;
+  }
+  assert.deepEqual(states, [false, true]);
 });
 
 test("Wochenziel: Tage von anderen Geräten zählen, gewähltes Ziel bleibt erhalten", () => {

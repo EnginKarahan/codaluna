@@ -10,7 +10,10 @@ export function initOffline(el) {
     if (el.offlineBtn) el.offlineBtn.hidden = true;
     return;
   }
-  navigator.serviceWorker.register("/sw.js").catch((e) => logError("serviceWorker", e));
+  navigator.serviceWorker
+    .register("/sw.js")
+    .then(watchInstall)
+    .catch((e) => logError("serviceWorker", e));
   ensureIsolation();
 
   // Installation (Zum Startbildschirm hinzufügen)
@@ -42,6 +45,24 @@ export function initOffline(el) {
     if (reg.active) reg.active.postMessage({ type: "OFFLINE_STATUS" });
   });
   if (el.offlineBtn) el.offlineBtn.onclick = () => prepareOffline(el);
+}
+
+// Fehlt auf dem Server nur eine Datei der CORE-Liste, scheitert die ganze Installation. Ohne diese
+// Meldung merkt das niemand: Neue Besucher haben kein Offline, alte behalten die vorige Fassung.
+function watchInstall(reg) {
+  const watch = (worker) => {
+    if (!worker || worker.state !== "installing") return;
+    const onChange = () => {
+      worker.removeEventListener("statechange", onChange);
+      if (worker.state !== "redundant") return;
+      const e = new Error("Service Worker ließ sich nicht installieren – fehlt eine Datei auf dem Server?");
+      console.error(e.message);
+      logError("serviceWorker.install", e);
+    };
+    worker.addEventListener("statechange", onChange);
+  };
+  watch(reg.installing);
+  reg.addEventListener("updatefound", () => watch(reg.installing));
 }
 
 // Liefert der Server keine COOP/COEP-Header, setzt sie der Service Worker. Wirksam wird

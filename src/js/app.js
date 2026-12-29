@@ -8,7 +8,7 @@ import { PyRunner } from "/src/js/runner.js";
 import { createEditor, loadCode, markErrorLine, gotoLine, setEditorLabel, applyFix } from "/src/js/editor.js";
 import { createConsole } from "/src/js/console.js";
 import { explainError, escapeHtml } from "/src/js/errors.js";
-import { progress } from "/src/js/progress.js";
+import { progress, readBackup } from "/src/js/progress.js";
 import { awardBadges, badgeKey, badgeIcon, SECRETS } from "/src/js/badges.js";
 import { awardDiscoveries } from "/src/js/discoveries.js";
 import { sfx, haptic, soundOn, setSound, onSoundChange, audio } from "/src/js/sfx.js";
@@ -37,7 +37,7 @@ import {
   closeGate,
   deleteOwnAccount,
 } from "/src/js/auth.js";
-import { pullMergePush, push } from "/src/js/sync.js";
+import { mergeProgress, pullMergePush, push } from "/src/js/sync.js";
 import { showDiploma } from "/src/js/diploma.js";
 import { initTelemetry, track, report, logError } from "/src/js/telemetry.js";
 
@@ -159,6 +159,7 @@ function drawSidebar() {
       badges: () => showProgress({ course, progress, onGoal: setWeekGoal }),
       workshop: openWorkshop,
       sound: toggleSound,
+      theme: toggleTheme,
       diploma: openDiploma,
       export: exportProgress,
       import: () => el.importFile.click(),
@@ -222,9 +223,14 @@ function selectLesson(id, { tab = "task", flush = true } = {}) {
   el.lessonPane.scrollTop = 0;
 }
 
+// Inhalt des Editors, der dem gespeicherten Stand entspricht. Nur was davon abweicht, hat jemand
+// hier getippt. Sonst schriebe ein zweites, älteres Fenster seinen alten Code zurück.
+let syncedCode = null;
+
 function loadEditor() {
   const saved = progress.getCode(currentId);
   const code = saved != null ? saved : starterFor(currentId);
+  syncedCode = code;
   if (!editor) {
     editor = createEditor(el.editorHost, {
       value: code,
@@ -245,7 +251,8 @@ function loadEditor() {
 // Code automatisch sichern. Entspricht er dem Start-Code, wird nichts gespeichert,
 // damit spätere Verbesserungen am Start-Code ankommen.
 function autosave(code) {
-  if (!currentId) return;
+  if (!currentId || code === syncedCode) return;
+  syncedCode = code;
   if (code.trim() === starterFor(currentId).trim()) {
     if (progress.getCode(currentId) != null) progress.clearCode(currentId);
   } else {
@@ -426,6 +433,7 @@ function handleResult(r, opts) {
   const before = el.out.childElementCount;
   showResult(r, opts);
   term.reveal(el.out.children[before]); // erste neue Karte im Blick behalten
+  if (viewStale) redrawProgress();
 }
 
 function showResult(r, { id, lesson, code, expertWasOpen, snippet = false }) {
@@ -830,7 +838,8 @@ function codeRow(text, from, to, tag, dedent) {
   return `<code>${escapeHtml(s.slice(0, a))}${mark}${escapeHtml(s.slice(b))}</code>`;
 }
 
-function errCodeBlock(info, jump, code) {
+// apply: Knopf „Übernehmen“ zeigen
+function errCodeBlock(info, apply, code) {
   if (info.text == null || !info.text.trim()) return "";
   const fix = info.fix;
   const fixed = fix ? (fix.code !== undefined ? fix.code.split("\n")[info.line - 1] : fix.text) : null;
@@ -864,8 +873,15 @@ function errCodeBlock(info, jump, code) {
         `</div>`
     );
   }
-  const apply = fix && jump ? `<div class="err-fix-bar"><button type="button" class="btn btn-fix" data-apply>${icon("check", { size: 16 })}${t("err.apply")}</button></div>` : "";
-  return `<div class="err-code">${rows.join("")}</div>${apply}`;
+  const bar = fix && apply ? `<div class="err-fix-bar"><button type="button" class="btn btn-fix" data-apply>${icon("check", { size: 16 })}${t("err.apply")}</button></div>` : "";
+  return `<div class="err-code">${rows.join("")}</div>${bar}`;
+}
+
+// Geht es in der Lektion ums Reparieren, zeigt die Karte den Vorschlag, tippt ihn aber nicht ein.
+// Sonst wäre die Aufgabe mit ein paar Klicks auf „Übernehmen“ gelöst.
+function isRepairLesson() {
+  const entry = course.get(currentId);
+  return !!entry && (entry.chapter.strand === "glitch" || !!entry.lesson.repair);
 }
 
 // jump: false für ausprobierte Beispiele (deren Zeilen stehen nicht im Editor)
@@ -882,7 +898,7 @@ function renderErrorCard(error, info, { jump = true, code = "" } = {}) {
   card.innerHTML =
     `<div class="err-title"><span class="ico buddy-ico" aria-hidden="true">${lumo("glitch", { size: 34 })}</span><span class="txt">${f.title}</span>${where}</div>` +
     `<div class="err-msg">${f.hint}</div>` +
-    errCodeBlock(f, jump, code) +
+    errCodeBlock(f, jump && !isRepairLesson(), code) +
     `<div class="err-orig"><code>${escapeHtml(original)}</code></div>` +
     `<details class="err-details"><summary>${t("err.details")}</summary><pre>${escapeHtml(error.traceback || original)}</pre></details>`;
   const whereBtn = card.querySelector(".where");
@@ -990,6 +1006,28 @@ function exportProgress() {
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
+// Der Browser speichert nicht (voll oder gesperrt): bleibender Hinweis mit Ausweg.
+// Er verschwindet, sobald das Speichern wieder klappt. Weggeklickt kommt er nicht noch einmal.
+let saveWarning = null;
+function showSaveState(ok) {
+  if (ok) {
+    if (saveWarning) saveWarning.remove();
+    saveWarning = null;
+    return;
+  }
+  if (saveWarning) return;
+  saveWarning = document.createElement("div");
+  saveWarning.className = "save-warning";
+  saveWarning.setAttribute("role", "alert");
+  saveWarning.innerHTML =
+    `<span class="sw-ico" aria-hidden="true">${icon("alert")}</span><span class="sw-text">${t("save.failed")}</span>` +
+    `<button type="button" class="btn btn-ghost" data-export>${t("backup.export")}</button>` +
+    `<button type="button" class="btn btn-ghost" data-close>${t("dlg.close")}</button>`;
+  saveWarning.querySelector("[data-export]").onclick = exportProgress;
+  saveWarning.querySelector("[data-close]").onclick = () => saveWarning.remove();
+  document.querySelector(".header").after(saveWarning);
+}
+
 async function resetProgress() {
   const ok = await confirmDialog({
     title: t("backup.reset"),
@@ -1010,19 +1048,33 @@ el.importFile.addEventListener("change", (e) => {
   if (!file) return;
   const reader = new FileReader();
   reader.onload = () => {
+    el.importFile.value = "";
+    let backup;
     try {
-      progress.importJSON(String(reader.result));
-      awardBadges(course, progress);
-      selectLesson(course.resumeId(progress), { flush: false });
-      updateHeader();
-      toast(t("backup.imported"), "ok");
+      backup = readBackup(String(reader.result));
     } catch (_) {
       toast(t("backup.importError"), "fail", 4500);
+      return;
     }
-    el.importFile.value = "";
+    importProgress(backup);
   };
   reader.readAsText(file);
 });
+
+// Vorhandener Fortschritt wird ergänzt, nie ersetzt. Weil sich das nicht zurücknehmen lässt
+// (etwa bei der Datei eines Geschwisterkinds), fragt die App vorher nach.
+async function importProgress(backup) {
+  flushCode();
+  if (progress.started) {
+    const ok = await confirmDialog({ title: t("backup.import"), text: t("backup.mergeText"), ok: t("backup.mergeOk") });
+    if (!ok) return;
+  }
+  progress.adopt(progress.started ? mergeProgress(progress.data, backup) : backup);
+  awardBadges(course, progress);
+  selectLesson(course.resumeId(progress), { flush: false });
+  updateHeader();
+  toast(t("backup.imported"), "ok");
+}
 
 function openDiploma() {
   showDiploma({ defaultName: "", xp: course.xp(progress) });
@@ -1183,8 +1235,12 @@ function applyLocale() {
 
 // Der Kopfbereich bleibt in beiden Themes dunkel, daher bleibt auch die Farbe der
 // Browserleiste (meta theme-color) unverändert.
-function applyTheme(theme) {
-  document.documentElement.dataset.theme = theme;
+function toggleTheme() {
+  const next = document.documentElement.dataset.theme === "light" ? "dark" : "light";
+  document.documentElement.dataset.theme = next;
+  try {
+    localStorage.setItem("pyquest.theme", next);
+  } catch (_) {}
 }
 
 // ======================================================================
@@ -1214,13 +1270,7 @@ function wireEvents() {
   el.inputSend.onclick = submitInput;
   el.menuBtn.onclick = () => (el.sidebar.classList.contains("open") ? closeDrawer() : openDrawer());
   el.scrim.onclick = closeDrawer;
-  el.themeBtn.onclick = () => {
-    const next = document.documentElement.dataset.theme === "light" ? "dark" : "light";
-    applyTheme(next);
-    try {
-      localStorage.setItem("pyquest.theme", next);
-    } catch (_) {}
-  };
+  el.themeBtn.onclick = toggleTheme;
   el.langBtn.onclick = () => (el.langMenu.hidden ? openLangMenu() : closeLangMenu());
   el.langMenu.addEventListener("keydown", (e) => {
     const items = [...el.langMenu.querySelectorAll(".lang-opt")];
@@ -1258,14 +1308,36 @@ function wireEvents() {
   document.addEventListener("visibilitychange", () => {
     if (document.visibilityState === "hidden") flushCode();
   });
-  // Fortschritt aus einem anderen Tab übernehmen
+  // Fortschritt aus einem anderen Fenster übernehmen (e.key null: Speicher geleert).
+  // pageshow: Die Seite kommt aus dem Zurück-Speicher und hat Ereignisse verpasst.
   window.addEventListener("storage", (e) => {
-    if (e.key !== "pyquest.progress.v2" || runner.running) return;
-    progress.load();
-    updateHeader();
-    drawSidebar();
-    drawLesson();
+    if (e.key === null || e.key === "pyquest.progress.v2") adoptOtherWindow();
   });
+  window.addEventListener("pageshow", (e) => {
+    if (e.persisted) adoptOtherWindow();
+  });
+}
+
+// Die Daten sofort übernehmen, auch während ein Programm läuft: Sonst überschreibt das Ende des
+// Laufs, was im anderen Fenster inzwischen erledigt wurde. Neu gezeichnet wird erst danach.
+let viewStale = false;
+function adoptOtherWindow() {
+  progress.load();
+  if (runner.running) {
+    viewStale = true;
+    return;
+  }
+  redrawProgress();
+  // Code nachladen, außer hier wurde gerade selbst getippt
+  const saved = progress.getCode(currentId);
+  const wanted = saved != null ? saved : starterFor(currentId);
+  if (editor && editor.getValue() === syncedCode && wanted !== syncedCode) loadEditor();
+}
+function redrawProgress() {
+  viewStale = false;
+  updateHeader();
+  drawSidebar();
+  drawLesson();
 }
 
 // ======================================================================
@@ -1282,6 +1354,7 @@ function boot() {
   progress.load();
   progress.onSave = scheduleSync;
   initLocale();
+  progress.onSaveState = showSaveState;
   applyStatic();
   document.title = t("app.title");
   wireEvents();

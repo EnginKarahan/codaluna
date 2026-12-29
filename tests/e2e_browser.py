@@ -15,6 +15,7 @@ Eigenes Chromium:  CODALUNA_CHROMIUM=/pfad/zu/chrome python3 tests/e2e_browser.p
 """
 import argparse
 import asyncio
+import json
 import os
 import socket
 import subprocess
@@ -444,6 +445,126 @@ async def offline(browser, base):
     await ctx.close()
 
 
+PROGRESS = "pyquest.progress.v2"
+
+
+async def open_app(ctx, base, lesson=None, done=(), code=None):
+    """Seite mit vorbereitetem Fortschritt öffnen und warten, bis Python bereit ist."""
+    page = await ctx.new_page()
+    await page.goto(base + "/impressum.html")
+    data = {"v": 2, "completed": {i: "2026-10-16" for i in done}, "code": code or {}, "last": lesson}
+    await page.evaluate("([k, d]) => { localStorage.setItem('pyquest.onboarded.v1', '1'); localStorage.setItem(k, d); }",
+                        [PROGRESS, json.dumps(data)])
+    await page.goto(base + "/")
+    await wait_idle(page, 60)
+    return page
+
+
+async def stored(page):
+    return json.loads(await page.evaluate("(k) => localStorage.getItem(k)", PROGRESS))
+
+
+async def two_windows(browser, base):
+    """Zwei offene Fenster überschreiben sich weder Code noch erledigte Lektionen."""
+    ctx = await new_context(browser, viewport={"width": 1280, "height": 800})
+    a = await open_app(ctx, base, "s1-l1")
+    b = await ctx.new_page()
+    await b.goto(base + "/")
+    await wait_idle(b, 60)
+    await set_code(b, 'print("aus Fenster B")\n')
+    await asyncio.sleep(0.8)  # Autosave
+    check("Zweites Fenster: neuer Code erscheint im ersten", "aus Fenster B" in await get_code(a), await get_code(a))
+    await a.click('.lesson-item[data-id="sandbox"]')
+    check("Zweites Fenster: Code bleibt beim Lektionswechsel erhalten", "aus Fenster B" in (await stored(a))["code"].get("s1-l1", ""))
+    # Fenster A wartet auf eine Eingabe, währenddessen wird in B eine Lektion fertig
+    await set_code(a, 'x = input("? ")\nprint(x)\n')
+    await a.click("#run-btn")
+    await a.wait_for_selector("#console-input.show", timeout=10000)
+    await run(b)
+    done_in_b = "s1-l1" in (await stored(b))["completed"]
+    await a.fill("#console-input-field", "fertig")
+    await a.press("#console-input-field", "Enter")
+    await wait_idle(a)
+    await asyncio.sleep(0.3)
+    check("Zweites Fenster: erledigte Lektion übersteht einen Lauf im ersten",
+          done_in_b and "s1-l1" in (await stored(a))["completed"])
+    check("Zweites Fenster: Lernpfad zeigt die Lektion danach als erledigt",
+          await a.query_selector('.lesson-item.done[data-id="s1-l1"]') is not None)
+    await ctx.close()
+
+
+async def saving(browser, base):
+    """Import ergänzt nach Rückfrage; gescheitertes Speichern wird gemeldet."""
+    ctx = await new_context(browser, viewport={"width": 1280, "height": 800})
+    page = await open_app(ctx, base, "s1-l2", done=["s1-l1"], code={"s1-l1": "# hier\n"})
+    old = {"completed": {"s1-l3": "2026-09-01"}, "code": {"s1-l1": "# Datei\n", "s1-l3": "# nur Datei\n"}}
+    file = {"name": "stand.json", "mimeType": "application/json", "buffer": json.dumps(old).encode()}
+    await page.set_input_files("#import-file", file)
+    await page.click(".confirm-modal [data-cancel]")
+    check("Import fragt nach und lässt sich abbrechen", "s1-l3" not in (await stored(page))["completed"])
+    await page.set_input_files("#import-file", file)
+    await page.click(".confirm-modal [data-ok]")
+    await asyncio.sleep(0.3)
+    now = await stored(page)
+    check("Import ergänzt, statt zu ersetzen", {"s1-l1", "s1-l3"} <= set(now["completed"])
+          and now["code"]["s1-l1"] == "# hier\n" and now["code"]["s1-l3"] == "# nur Datei\n", str(now["completed"]))
+    check("Kein Speicher-Hinweis im Normalfall", await page.query_selector(".save-warning") is None)
+    await page.evaluate("() => { window.realSet = Storage.prototype.setItem; Storage.prototype.setItem = () => { throw new Error('voll'); }; }")
+    await run(page, "print(1)\n")
+    check("Gescheitertes Speichern wird angezeigt", await page.is_visible(".save-warning [data-export]"))
+    await page.evaluate("() => { Storage.prototype.setItem = window.realSet; }")
+    await run(page, "print(2)\n")
+    check("Hinweis verschwindet, sobald Speichern wieder klappt", await page.query_selector(".save-warning") is None)
+    await ctx.close()
+
+
+async def layout(browser, base, shots):
+    """Bühne bleibt am Ende sichtbar; Design-Schalter und Editor-Ausweg sind erreichbar; Reparatur ohne Abkürzung."""
+    main = ["s1-l1", "s1-l2", "s1-l3", "s1-l4", "s1-l5", "s1-boss1"]
+    sizes = {"Handy": (360, 800), "iPad quer": (1080, 810), "Laptop": (1366, 768)}
+    visible = """() => { const o = document.querySelector('#console-out').getBoundingClientRect();
+      const part = (n) => { const r = n.getBoundingClientRect(); return (Math.min(r.bottom, o.bottom) - Math.max(r.top, o.top)) / r.height; };
+      const pic = [...document.querySelectorAll('.stage-card canvas')].find((c) => !c.hidden);
+      const card = document.querySelector('.result-card .rc-title');
+      return { pic: part(pic), card: card ? part(card) : 1, width: pic.getBoundingClientRect().width }; }"""
+    for name, (w, h) in sizes.items():
+        ctx = await new_context(browser, viewport={"width": w, "height": h})
+        page = await open_app(ctx, base, "d-1", done=main)
+        if await page.is_visible('.mtab[data-tab="code"]'):
+            await page.click('.mtab[data-tab="code"]')
+        for what, code in (("Eisfeld", "from drone import *\nmove()\n"),
+                           ("Bildschirm", "from station import pixel\nfor i in range(16):\n    pixel(i, i, 'red')\n")):
+            await run(page, code)
+            await page.wait_for_selector(".result-card", timeout=15000)
+            await asyncio.sleep(0.2)
+            v = await page.evaluate(visible)
+            check(f"{name}: {what} und Ergebnis sind zusammen zu sehen", v["pic"] > 0.98 and v["card"] > 0.98, str(v))
+            if shots:
+                await page.screenshot(path=os.path.join(shots, f"buehne-{name}-{what}.png".replace(" ", "-")))
+        if name == "Handy":
+            await page.click("#menu-btn")
+            await page.click('[data-act="theme"]')
+            check("Handy: helles Design über den Lernpfad erreichbar",
+                  await page.evaluate("document.documentElement.dataset.theme") == "light")
+        if name == "Laptop":
+            await page.focus("#solution-btn")
+            await page.keyboard.press("Tab")
+            hint = "getComputedStyle(document.querySelector('#editor-leave')).opacity"
+            check("Editor nennt den Ausweg, wenn man mit Tab hineinkommt", await page.evaluate(hint) == "1")
+            await page.keyboard.press("Escape")
+            await page.keyboard.press("Tab")
+            check("Esc, dann Tab verlässt den Editor", await page.evaluate("!document.activeElement.closest('.CodeMirror')")
+                  and await page.evaluate(hint) == "0")
+        await ctx.close()
+    ctx = await new_context(browser, viewport={"width": 1280, "height": 800})
+    page = await open_app(ctx, base, "g-1", done=main)
+    await run(page)
+    check("Glitch-Jagd zeigt den Vorschlag, tippt ihn aber nicht ein",
+          await page.query_selector(".err-card .err-line.fix") is not None and await page.query_selector("[data-apply]") is None,
+          await console_text(page))
+    await ctx.close()
+
+
 async def languages(browser, base):
     """Je Sprache: Start-Code scheitert, Musterlösung über den Lösungs-Knopf besteht."""
     await asyncio.gather(*(language(browser, base, lang) for lang in ["de", "en", "fr", "it", "tr", "es"]))
@@ -505,6 +626,9 @@ async def main():
                 missions(browser, base, args.shots),
                 languages(browser, base),
                 shared_link(browser, base),
+                two_windows(browser, base),
+                saving(browser, base),
+                layout(browser, base, args.shots),
             ]
             if args.browser == "chromium":
                 sections.append(offline(browser, base))

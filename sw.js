@@ -12,7 +12,7 @@
 // Jede Antwort bekommt COOP/COEP/CORP, falls der Server sie nicht setzt – damit
 // SharedArrayBuffer (input(), Stop) auch auf Hosts ohne eigene Header funktioniert.
 
-const VERSION = "f1f41fef7a"; // wird von tools/sw-version.mjs gesetzt
+const VERSION = "ab27690c28"; // wird von tools/sw-version.mjs gesetzt
 const CORE_CACHE = `pyquest-core-${VERSION}`;
 const VENDOR_CACHE = "pyquest-vendor-p0.26.4-cm5.65.16-v1";
 // Der Server schickt "Vary: User-Agent". Ohne ignoreVary passt kein Eintrag, den addAll() ohne diese

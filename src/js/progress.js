@@ -117,9 +117,17 @@ export function sanitize(raw) {
   return base;
 }
 
+// Sicherungsdatei lesen. Wirft, wenn sie keinen Fortschritt enthält.
+export function readBackup(text) {
+  const parsed = JSON.parse(text);
+  if (!isObj(parsed) || !(isObj(parsed.completed) || isObj(parsed.code))) throw new Error("ungültig");
+  return sanitize(parsed);
+}
+
 export const progress = {
   data: defaults(),
   onSave: null, // optionaler Hook (z. B. Cloud-Sync), wird nach jedem save() aufgerufen
+  onSaveState: null, // optionaler Hook (ok): hat der Browser den Stand wirklich gespeichert?
 
   load() {
     let raw = null;
@@ -135,9 +143,13 @@ export const progress = {
   },
 
   save({ silent = false } = {}) {
+    let ok = true;
     try {
       localStorage.setItem(KEY, JSON.stringify(this.data));
-    } catch (_) {}
+    } catch (_) {
+      ok = false; // Speicher voll oder gesperrt (z. B. Schul- und Kioskprofile)
+    }
+    if (this.onSaveState) this.onSaveState(ok);
     if (!silent && this.onSave) {
       try {
         this.onSave();
@@ -250,11 +262,14 @@ export const progress = {
   exportJSON() {
     return JSON.stringify({ app: "codaluna", ...this.data }, null, 2);
   },
-  importJSON(text) {
-    const parsed = JSON.parse(text);
-    if (!isObj(parsed) || !(isObj(parsed.completed) || isObj(parsed.code))) throw new Error("ungültig");
+  // Gibt es schon etwas, das ein Import verändern würde?
+  get started() {
+    return Object.keys(this.data.completed).length > 0 || Object.keys(this.data.code).length > 0;
+  },
+  // Anderen Stand übernehmen (Import); das Konto bleibt dasselbe.
+  adopt(data) {
     const owner = this.data.owner;
-    this.data = sanitize(parsed);
+    this.data = sanitize(data);
     this.data.owner = owner;
     this.save();
   },

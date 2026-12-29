@@ -108,6 +108,24 @@ function brackets(m) {
   return { stack, extra };
 }
 
+// Einzelnes = in einer Klammer, das ein Vergleich sein sollte (-1: keins). Steht links davon nur ein
+// Name, kann es eine Einstellung sein wie end="" – dann zählt es nur, wenn es kein anderes gibt.
+function compareInBrackets(m) {
+  let depth = 0;
+  let start = 0;
+  let maybe = -1;
+  for (let i = 0; i < m.length; i++) {
+    if (CLOSE[m[i]]) (depth++, (start = i + 1));
+    else if (OPEN[m[i]]) depth--;
+    else if (m[i] === ",") start = i + 1;
+    else if (depth > 0 && m[i] === "=" && m[i + 1] !== "=" && !/[=!<>:+\-*/%&|^]/.test(m[i - 1] || "")) {
+      if (!/^\s*[\p{L}_][\p{L}\p{N}_]*\s*$/u.test(m.slice(start, i))) return i;
+      if (maybe < 0) maybe = i;
+    }
+  }
+  return maybe;
+}
+
 // Passende schließende Klammer zu m[start] (maskiert), -1 wenn keine
 function matching(m, start) {
   let depth = 0;
@@ -542,6 +560,14 @@ const SYNTAX_RULES = [
     return { key: "errx.missingOpenParen", params: [m[1]], spot: { from: at, to: at }, fix: lineFix(c, splice(c.text, at, at, "(")) };
   },
 
+  // Vergleich in einer Klammer mit nur einem =: print(5 = 5), ok = (x = 5)
+  (c) => {
+    if (!/perhaps you meant "=="\?|Maybe you meant '=='/.test(c.message)) return null;
+    const at = compareInBrackets(c.masked);
+    if (at < 0) return null;
+    return { key: "errx.compareEq", spot: { from: at, to: at + 1 }, fix: lineFix(c, splice(c.text, at, at + 1, "==")) };
+  },
+
   // Meldungen mit "Maybe you meant '=='": Vergleich, vertauschte Seiten, ungültiges Ziel
   (c) => {
     if (!/Maybe you meant '=='/.test(c.message)) return null;
@@ -565,6 +591,21 @@ const SYNTAX_RULES = [
 // ---------------------------------------------------------------------------
 
 const RUNTIME_RULES = [
+  // print(x = 5): Python sucht eine Einstellung namens x, gemeint ist ein Vergleich.
+  // print("a", ende="") bleibt außen vor: unbekannter Name mit Text dahinter ist ein Tippfehler.
+  (c) => {
+    if (c.type !== "TypeError") return null;
+    const m = c.message.match(/^'(\w+)' is an invalid keyword argument for print\(\)|^print\(\) got an unexpected keyword argument '(\w+)'/);
+    if (!m) return null;
+    const name = m[1] || m[2];
+    const hit = c.masked.match(new RegExp(`(?<![\\p{L}\\p{N}_])${esc(name)}\\s*(=)(?!=)\\s*(["']?)`, "du"));
+    if (!hit) return null;
+    const known = c.lines.slice(0, c.line - 1).some((l) => new RegExp(`^\\s*${esc(name)}\\s*=(?!=)`, "u").test(l));
+    if (hit[2] && !known) return null;
+    const at = hit.indices[1][0];
+    return { key: "errx.compareEq", spot: { from: at, to: at + 1 }, fix: lineFix(c, splice(c.text, at, at + 1, "==")) };
+  },
+
   // NameError: Befehl aus einer anderen Sprache (drucke, afficher …)
   (c) => {
     if (c.type !== "NameError" || !c.name) return null;

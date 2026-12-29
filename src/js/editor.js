@@ -3,7 +3,7 @@
 //   Tab / Shift+Tab   Einrücken / Ausrücken (auch für markierte Zeilen)
 //   Rücktaste         löscht in der Einrückung bis zur vorigen 4er-Stufe
 //   Strg/Cmd+Enter    Ausführen · Strg/Cmd+/ Kommentar an/aus · Strg/Cmd+S speichern
-//   Esc               Editor verlassen (Tastatur-Navigation)
+//   Esc, dann Tab     Editor verlassen (Tastatur-Navigation)
 
 const CM = () => window.CodeMirror;
 const INDENT = 4;
@@ -80,6 +80,21 @@ function straightenQuotes(cm, change) {
 }
 
 export function createEditor(host, { value = "", label = "", onChange, onRun, onSave } = {}) {
+  const keys = {
+    Tab: tab,
+    "Shift-Tab": (c) => c.indentSelection("subtract"),
+    Backspace: smartBackspace,
+    "Ctrl-Enter": () => onRun && onRun(),
+    "Cmd-Enter": () => onRun && onRun(),
+    "Ctrl-/": toggleComment,
+    "Cmd-/": toggleComment,
+    "Ctrl-S": () => onSave && onSave(),
+    "Cmd-S": () => onSave && onSave(),
+    Esc: (c) => c.setOption("extraKeys", leaving),
+  };
+  // Nach Esc gehört Tab wieder dem Browser und springt aus dem Editor. (Nur den Fokus wegzunehmen
+  // reicht nicht: In Firefox landet das nächste Tab wieder im Editor.)
+  const leaving = { ...keys, Tab: false, "Shift-Tab": false };
   const cm = CM()(host, {
     value,
     mode: "python",
@@ -95,18 +110,7 @@ export function createEditor(host, { value = "", label = "", onChange, onRun, on
     spellcheck: false,
     autocorrect: false,
     autocapitalize: false,
-    extraKeys: {
-      Tab: tab,
-      "Shift-Tab": (c) => c.indentSelection("subtract"),
-      Backspace: smartBackspace,
-      "Ctrl-Enter": () => onRun && onRun(),
-      "Cmd-Enter": () => onRun && onRun(),
-      "Ctrl-/": toggleComment,
-      "Cmd-/": toggleComment,
-      "Ctrl-S": () => onSave && onSave(),
-      "Cmd-S": () => onSave && onSave(),
-      Esc: (c) => c.getInputField().blur(),
-    },
+    extraKeys: keys,
   });
   cm.setSize("100%", "100%");
   cm.on("beforeChange", straightenQuotes);
@@ -120,6 +124,19 @@ export function createEditor(host, { value = "", label = "", onChange, onRun, on
   });
 
   setEditorLabel(cm, label);
+  // Tab rückt im Editor ein. Wie man ihn ohne Maus verlässt, steht in #editor-leave: Screenreader
+  // lesen es vor, sichtbar wird es nur, wenn jemand mit der Tab-Taste hineinkommt.
+  cm.getInputField().setAttribute("aria-describedby", "editor-leave");
+  let byTab = false;
+  document.addEventListener("keydown", (e) => (byTab = e.key === "Tab"), true);
+  document.addEventListener("pointerdown", () => (byTab = false), true);
+  cm.on("focus", () => host.classList.toggle("by-tab", byTab));
+  const stay = () => cm.getOption("extraKeys") !== keys && cm.setOption("extraKeys", keys);
+  cm.on("blur", () => {
+    host.classList.remove("by-tab");
+    stay();
+  });
+  cm.on("cursorActivity", stay); // doch weitergeschrieben
   return cm;
 }
 

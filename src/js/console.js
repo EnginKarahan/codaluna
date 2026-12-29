@@ -4,6 +4,10 @@
 
 const KIND_CLASS = { o: "", p: "", e: "err", in: "in", info: "info" };
 
+const CARD_PEEK = 84; // so viel einer Ergebnis-Karte soll unter der Bühne zu sehen sein (px)
+const MIN_PICTURE = 90; // kleiner wird das Bild der Bühne nicht (px)
+const STAGE_GAP = 6;
+
 export function createConsole({ out, inputRow, inputField }) {
   let queue = [];
   let frame = 0;
@@ -81,9 +85,32 @@ export function createConsole({ out, inputRow, inputField }) {
   // Sorgt dafür, dass der Anfang einer Karte sichtbar ist (z. B. "Geschafft!"),
   // auch wenn danach noch weitere Karten angehängt wurden.
   function reveal(node) {
+    flushNow();
+    const stage = [...out.querySelectorAll(":scope > .stage-card")].pop();
+    if (stage && showStageWith(stage, node && node.isConnected ? node : null)) return;
     if (!node || !node.isConnected) return;
     const top = node.getBoundingClientRect().top - out.getBoundingClientRect().top;
     if (top < 0) out.scrollTop += top - 8;
+  }
+
+  // Eisfeld oder Bildschirm bleibt neben dem Ergebnis sichtbar: Bild so weit verkleinern, dass
+  // der Anfang der Karte (Titel und erste Zeile) noch darunter passt. false, wenn das nicht geht.
+  function showStageWith(stage, card) {
+    if (card && !(stage.compareDocumentPosition(card) & Node.DOCUMENT_POSITION_FOLLOWING)) return false;
+    const top = stage.getBoundingClientRect().top;
+    const end = card
+      ? card.getBoundingClientRect().top + Math.min(card.offsetHeight, CARD_PEEK)
+      : out.lastElementChild.getBoundingClientRect().bottom;
+    const pictures = [...stage.querySelectorAll("canvas")].filter((c) => !c.hidden);
+    const height = pictures.reduce((sum, c) => sum + c.offsetHeight, 0);
+    const tooMuch = end - top + 2 * STAGE_GAP - out.clientHeight;
+    if (tooMuch > 0) {
+      const scale = (height - tooMuch) / height;
+      if (height - tooMuch < MIN_PICTURE * pictures.length) return false;
+      for (const c of pictures) c.style.width = Math.floor(c.offsetWidth * scale) + "px";
+    }
+    out.scrollTop += stage.getBoundingClientRect().top - out.getBoundingClientRect().top - STAGE_GAP;
+    return true;
   }
 
   function showInput() {

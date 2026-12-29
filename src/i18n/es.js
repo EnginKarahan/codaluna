@@ -118,6 +118,7 @@ export default {
   "workshop.light.ice": "Hielo",
 
   "editor.aria": "Editor de código: aquí escribes tu programa de Python",
+  "editor.leave": "Esc y luego Tab: salir del editor",
   "editor.saved": "Guardado. Codaluna también guarda tu código automáticamente.",
 
   "lesson.taskHeading": "Tu tarea",
@@ -184,7 +185,7 @@ export default {
   "fb.droneWorlds": "En otro mundo de hielo, Lumo no llegó a la meta. ¿Funciona tu programa también cuando el camino es distinto? Debajo ves cómo voló Lumo allí.",
   "stage.failedWorld": "Así voló Lumo en uno de los mundos de prueba ocultos:",
   "fb.testTimeout": "Al probar tu programa con otros valores, tardó demasiado. ¿Se quedó atrapado en un bucle infinito?",
-  "fb.testExhausted": "Al probar tu programa, pidió más respuestas de las esperadas. ¿Termina bien tu bucle?",
+  "fb.testExhausted": "Al probar tu programa, pidió más respuestas de las esperadas. ¿La tarea necesita tantos <code>input()</code>? Y si hay uno dentro de un bucle: ¿termina bien?",
   "fb.testError": "Al probar tu programa con otros valores hubo un error ({err}). ¿Funciona también con otras respuestas?",
 
   "err.details": "Detalles técnicos",
@@ -504,7 +505,10 @@ export default {
   "backup.resetConfirm": "¿Seguro que quieres borrar todo tu progreso: lecciones, XP, insignias y tu código? No se puede deshacer.",
   "backup.resetOk": "Borrar todo",
   "backup.resetDone": "Progreso borrado. ¡A empezar de nuevo!",
+  "backup.mergeText": "Aquí ya tienes progreso. El archivo se añadirá y no se pierde nada. Si una lección tiene código en los dos, se queda el de aquí. No podrás deshacerlo.",
+  "backup.mergeOk": "Añadir",
   "backup.imported": "¡Progreso cargado!",
+  "save.failed": "Tu navegador no está guardando nada. Perderás tu progreso al cerrarlo: guárdalo en un archivo.",
   "backup.importError": "Este archivo no es un progreso de Codaluna.",
   "backup.fileName": "progreso",
 
@@ -552,8 +556,8 @@ export default {
   "diploma.download": "Guardar como imagen",
   "diploma.view": "Ver diploma",
 
-  "legal.impressum": "Aviso legal",
-  "legal.datenschutz": "Privacidad",
+  "legal.impressum": "Aviso legal (en alemán)",
+  "legal.datenschutz": "Privacidad (en alemán)",
   "legal.privacyPolicy": "política de privacidad",
   "legal.parents": "Para familias",
   "parents.back": "← Volver a Codaluna",

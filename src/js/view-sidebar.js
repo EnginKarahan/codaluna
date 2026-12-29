@@ -82,6 +82,8 @@ export function renderSidebar(nav, ctx) {
   foot.push(
     `<button type="button" class="side-action" data-act="sound" aria-pressed="${!!ctx.sound}">${icon(ctx.sound ? "sound" : "mute")} ${t(ctx.sound ? "sound.isOn" : "sound.isOff")}</button>`
   );
+  // Auf schmalen Handys fehlt der Knopf in der Kopfzeile, hier ist er immer erreichbar
+  foot.push(`<button type="button" class="side-action" data-act="theme">${icon("contrast")} ${t("theme.toggle")}</button>`);
   if (s.finished) foot.push(`<button type="button" class="side-action" data-act="diploma">${icon("cap")} ${t("diploma.view")}</button>`);
   if (acc.enabled) {
     if (acc.user) {
@@ -102,7 +104,7 @@ export function renderSidebar(nav, ctx) {
     foot.push(`<button type="button" class="side-action danger" data-act="deleteAccount">${icon("xCircle")} ${t("auth.deleteAccount")}</button>`);
   }
   foot.push(
-    `<div class="side-legal"><a href="/eltern.html">${t("legal.parents")}</a> · <a href="/impressum.html">${t("legal.impressum")}</a> · <a href="/datenschutz.html">${t("legal.datenschutz")}</a></div>`
+    `<div class="side-legal"><a href="/eltern.html">${t("legal.parents")}</a> · <a href="/impressum.html" hreflang="de">${t("legal.impressum")}</a> · <a href="/datenschutz.html" hreflang="de">${t("legal.datenschutz")}</a></div>`
   );
   parts.push(`<div class="sidebar-footer">${foot.join("")}</div>`);
 

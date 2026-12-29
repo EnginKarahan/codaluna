@@ -118,6 +118,7 @@ export default {
   "workshop.light.ice": "Ice",
 
   "editor.aria": "Code editor: this is where you write your Python program",
+  "editor.leave": "Esc, then Tab: leave the editor",
   "editor.saved": "Saved – Codaluna also saves your code automatically.",
 
   "lesson.taskHeading": "Your task",
@@ -184,7 +185,7 @@ export default {
   "fb.droneWorlds": "In a different ice world, Lumo didn't make it to the goal. Does your program still work when the path looks different? Below you can see how Lumo flew there.",
   "stage.failedWorld": "This is how Lumo flew in one of the hidden test worlds:",
   "fb.testTimeout": "When Codaluna tested your program with other values, it ran for too long. Is it stuck in an infinite loop?",
-  "fb.testExhausted": "During the check, your program asked for input more often than expected. Does your loop end properly?",
+  "fb.testExhausted": "During the check, your program asked for input more often than expected. Does the task need that many <code>input()</code> calls? And if one is inside a loop: does the loop end properly?",
   "fb.testError": "When Codaluna tested your program with other values, there was an error ({err}). Does your program work with other inputs too?",
 
   "err.details": "Technical details",
@@ -504,7 +505,10 @@ export default {
   "backup.resetConfirm": "Really delete all your progress – lessons, XP, badges and your code? This can't be undone.",
   "backup.resetOk": "Delete everything",
   "backup.resetDone": "Progress deleted – time for a fresh start!",
+  "backup.mergeText": "You already have progress here. The file will be added to it, so nothing gets lost. If a lesson has code in both, the code from here stays. You can't undo this.",
+  "backup.mergeOk": "Add it",
   "backup.imported": "Progress loaded!",
+  "save.failed": "Your browser isn't saving anything right now. Your progress will be lost when you close it – save it as a file.",
   "backup.importError": "This file isn't a Codaluna progress file.",
   "backup.fileName": "progress",
 
@@ -552,8 +556,8 @@ export default {
   "diploma.download": "Save as image",
   "diploma.view": "View diploma",
 
-  "legal.impressum": "Legal notice",
-  "legal.datenschutz": "Privacy",
+  "legal.impressum": "Legal notice (in German)",
+  "legal.datenschutz": "Privacy (in German)",
   "legal.privacyPolicy": "privacy policy",
   "legal.parents": "For parents",
   "parents.back": "← Back to Codaluna",

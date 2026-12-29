@@ -130,6 +130,7 @@ node tests/content.test.mjs                # Lektionen mit echter Python-Laufzei
 node tests/content.test.mjs --lang=de --lesson=s2-l1 --verbose
 node tools/check-i18n.mjs                  # Übersetzungen vollständig?
 node tools/sw-version.mjs --check          # Service-Worker-Version und Offline-Dateiliste aktuell?
+node tools/check-live.mjs https://…        # nach dem Hochladen: live gleich lokal?
 ```
 
 Die Inhaltstests prüfen je Lektion und Sprache: Musterlösung und Bonus-Lösung bestehen, der
@@ -143,7 +144,9 @@ Ein Browser-Test (Oberfläche, Editor, Ausführung, Stop, `input()`) liegt in `t
 
 1. `node tools/sw-version.mjs` (setzt die Cache-Version) und `npm test`.
 2. Dateien hochladen, z. B. per `rsync` – ohne `.git`, `tests/`, `tools/`, `docs/`, `backend/`,
-   `serve.py`, `node_modules`.
+   `serve.py`, `node_modules`. **`sw.js` in einem eigenen Schritt zuletzt:** Kommt es vor den übrigen
+   Dateien an, legen Browser unter der neuen Version ein Gemisch aus alten und neuen Dateien ab.
+   Danach `node tools/check-live.mjs https://…` – vergleicht jede App-Datei live mit der lokalen.
 3. Der Server muss die Header aus `.htaccess` setzen (COOP/COEP, Content-Security-Policy) und `src/py/pqrt.py` als
    **Text** ausliefern (nicht ausführen). Kurzer Test:
    `curl -sI https://…/src/py/pqrt.py` → `200`, `Content-Type: text/plain`.

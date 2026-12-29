@@ -120,6 +120,7 @@ export default {
   "workshop.light.ice": "Eis",
 
   "editor.aria": "Code-Editor: Hier schreibst du dein Python-Programm",
+  "editor.leave": "Esc, dann Tab: Editor verlassen",
   "editor.saved": "Gespeichert – Codaluna sichert deinen Code auch automatisch.",
 
   "lesson.taskHeading": "Deine Aufgabe",
@@ -186,7 +187,7 @@ export default {
   "fb.droneWorlds": "In einer anderen Eiswelt kam Lumo nicht ans Ziel. Klappt dein Programm auch, wenn der Weg anders aussieht? Darunter siehst du, wie Lumo dort geflogen ist.",
   "stage.failedWorld": "So ist Lumo in einer der versteckten Testwelten geflogen:",
   "fb.testTimeout": "Bei der Prüfung mit anderen Werten lief dein Programm zu lange. Steckt es in einer Endlosschleife?",
-  "fb.testExhausted": "Bei der Prüfung hat dein Programm öfter nach Eingaben gefragt als erwartet. Endet deine Schleife richtig?",
+  "fb.testExhausted": "Bei der Prüfung hat dein Programm öfter nach Eingaben gefragt als erwartet. Braucht die Aufgabe so viele <code>input()</code>? Und falls eines in einer Schleife steht: Endet sie richtig?",
   "fb.testError": "Bei der Prüfung mit anderen Werten gab es einen Fehler ({err}). Klappt dein Programm auch mit anderen Eingaben?",
 
   "err.details": "Technische Details",
@@ -506,7 +507,10 @@ export default {
   "backup.resetConfirm": "Wirklich den ganzen Fortschritt löschen – Lektionen, XP, Abzeichen und deinen Code? Das kann nicht rückgängig gemacht werden.",
   "backup.resetOk": "Alles löschen",
   "backup.resetDone": "Fortschritt gelöscht – neuer Start!",
+  "backup.mergeText": "Du hast hier schon Fortschritt. Die Datei wird dazugenommen, es geht nichts verloren. Gibt es zu einer Lektion zweimal Code, bleibt der von hier. Rückgängig machen kannst du das nicht.",
+  "backup.mergeOk": "Dazunehmen",
   "backup.imported": "Fortschritt geladen!",
+  "save.failed": "Dein Browser speichert gerade nichts. Beim Schließen geht dein Fortschritt verloren – sichere ihn als Datei.",
   "backup.importError": "Diese Datei ist kein Codaluna-Fortschritt.",
   "backup.fileName": "fortschritt",
 

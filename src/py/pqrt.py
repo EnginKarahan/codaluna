@@ -934,11 +934,14 @@ def _probe(expr, ns, tracer):
 
 
 def run_scripted(code, spec):
-    """Lauf ohne Anzeige. spec: inputs, fill, seed, randint, probe, time, world."""
+    """Lauf ohne Anzeige. spec: inputs, fill, seed, randint, probe, time, world.
+
+    Ohne inputs und fill rechnet die Aufgabe nicht mit Eingaben. Fragt ein Programm trotzdem
+    danach, bekommt es "7" (geht als Text und als Zahl), statt an der Prüfung zu scheitern."""
     session = Session(False, TEST_LIMIT_LINES, TEST_LIMIT_CHARS, TEST_LIMIT_EVENTS)
     session.world = spec.get("world")
     queue = [str(x) for x in spec.get("inputs", [])]
-    fill = spec.get("fill")
+    fill = spec.get("fill", None if "inputs" in spec else "7")
 
     def _input(prompt=""):
         _record_prompt(session, prompt)

@@ -118,6 +118,7 @@ export default {
   "workshop.light.ice": "Ghiaccio",
 
   "editor.aria": "Editor del codice: qui scrivi il tuo programma Python",
+  "editor.leave": "Esc, poi Tab: esci dall'editor",
   "editor.saved": "Salvato – Codaluna salva il tuo codice anche in automatico.",
 
   "lesson.taskHeading": "Il tuo compito",
@@ -184,7 +185,7 @@ export default {
   "fb.droneWorlds": "In un altro mondo di ghiaccio Lumo non è arrivato alla meta. Il tuo programma funziona anche se la strada è diversa? Qui sotto vedi come ha volato Lumo laggiù.",
   "stage.failedWorld": "Ecco come ha volato Lumo in uno dei mondi di prova nascosti:",
   "fb.testTimeout": "Nella prova con altri valori il tuo programma è andato avanti troppo a lungo. Si è incastrato in un ciclo infinito?",
-  "fb.testExhausted": "Nella prova il tuo programma ha chiesto più risposte del previsto. Il tuo ciclo finisce nel modo giusto?",
+  "fb.testExhausted": "Nella prova il tuo programma ha chiesto più risposte del previsto. L'esercizio ha bisogno di così tanti <code>input()</code>? E se uno sta in un ciclo: finisce nel modo giusto?",
   "fb.testError": "Nella prova con altri valori c'è stato un errore ({err}). Il tuo programma funziona anche con input diversi?",
 
   "err.details": "Dettagli tecnici",
@@ -504,7 +505,10 @@ export default {
   "backup.resetConfirm": "Vuoi davvero cancellare tutti i progressi – lezioni, XP, medaglie e il tuo codice? Non si può tornare indietro.",
   "backup.resetOk": "Cancella tutto",
   "backup.resetDone": "Progressi cancellati – si riparte da capo!",
+  "backup.mergeText": "Qui hai già dei progressi. Il file viene aggiunto, non si perde nulla. Se una lezione ha del codice in entrambi, resta quello di qui. Non puoi annullare.",
+  "backup.mergeOk": "Aggiungi",
   "backup.imported": "Progressi caricati!",
+  "save.failed": "Il tuo browser al momento non salva nulla. Quando lo chiudi perdi i progressi: salvali in un file.",
   "backup.importError": "Questo file non contiene progressi di Codaluna.",
   "backup.fileName": "progressi",
 
@@ -552,8 +556,8 @@ export default {
   "diploma.download": "Salva come immagine",
   "diploma.view": "Vedi il diploma",
 
-  "legal.impressum": "Note legali",
-  "legal.datenschutz": "Privacy",
+  "legal.impressum": "Note legali (in tedesco)",
+  "legal.datenschutz": "Privacy (in tedesco)",
   "legal.privacyPolicy": "informativa sulla privacy",
   "legal.parents": "Per i genitori",
   "parents.back": "← Torna a Codaluna",
