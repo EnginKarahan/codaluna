@@ -70,6 +70,10 @@ Doppelklick (`file://`) funktioniert **nicht**.
   Neustart nach Absturz, Notbetrieb ohne Cross-Origin-Isolation.
 - **`src/js/app.js`** + `view-*.js`, `console.js`, `editor.js`, `errors.js`, `course.js`,
   `progress.js`, `badges.js` – Oberfläche, Ablauf und Fortschritt.
+- **`src/js/picture.js`** + `src/pictures/` – Denkbilder: ersetzen in 16 Lektionen den Codeblock und
+  zeigen Schritt für Schritt, was Python tut. Der Code im Bild muss dem der Lektion entsprechen,
+  in jeder Sprache (`tests/pictures.test.mjs`). `src/js/scene.js` + `src/scenes/` – Bereiche der
+  Station im Ruhemodus und in Betrieb.
 - Spielelemente: `companion.js` (Lumo), `stage.js` (Bildschirm, Töne, Eisfeld-Animation),
   `sfx.js` (Klänge), `juice.js` (Effekte), `discoveries.js` (geheime Abzeichen), `share.js`,
   `workshop.js`, `view-map.js` (Stationskarte).

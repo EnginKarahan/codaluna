@@ -304,25 +304,32 @@ function setConsoleStatus(kind) {
 }
 
 let slowTimer = null;
+let stuckTimer = null;
+let loadCard = null; // Karte mit „Erneut versuchen“, solange Python fehlt
 function onRunnerStatus(status, detail) {
   updateToolbar();
   clearTimeout(slowTimer);
+  clearTimeout(stuckTimer);
+  if (loadCard) loadCard.remove();
+  loadCard = null;
   if (status === "loading" || status === "restarting") {
-    slowTimer = setTimeout(() => {
-      if (runner.status === "loading" || runner.status === "restarting") el.consoleStatus.textContent = t("run.loadingSlow");
-    }, 12000);
+    slowTimer = setTimeout(() => (el.consoleStatus.textContent = t("run.loadingSlow")), 12000);
+    // Ein hängender Download meldet sich nicht. Weiterladen und trotzdem einen neuen Versuch anbieten,
+    // denn auf einer langsamen Leitung kann der erste Start wirklich so lange dauern.
+    stuckTimer = setTimeout(() => offerRetry(t("run.stuckTitle"), t("run.stuck")), 30000);
   } else if (status === "ready" && el.consoleStatus.textContent === t("run.loadingSlow")) {
     el.consoleStatus.textContent = "";
   }
   if (status === "restarting" && detail) report("app", "WorkerCrash", detail, { context: { where: "runner" } });
   if (status === "failed") {
     report("app", "RunnerFailed", detail || "Python startet nicht", { context: { where: "runner" } });
-    term.append(
-      resultCard("warn", "alert", t("run.failedTitle"), escapeHtml(t("run.failed", { msg: detail || "" })), [
-        { label: t("run.retry"), primary: true, onClick: () => runner.retry() },
-      ])
-    );
+    offerRetry(t("run.failedTitle"), escapeHtml(t("run.failed", { msg: detail || "" })));
   }
+}
+
+function offerRetry(title, html) {
+  loadCard = resultCard("warn", "alert", title, html, [{ label: t("run.retry"), primary: true, onClick: () => runner.retry() }]);
+  term.append(loadCard);
 }
 
 // ======================================================================
@@ -517,7 +524,11 @@ function showResult(r, { id, lesson, code, expertWasOpen, snippet = false }) {
     expertWasOpen && lesson.expert && lesson.expert.check
       ? runCheck(lesson.expert.check, makeContext({ code, starter, result: r, tests: r.expertTests }))
       : null;
+  const entry = course.get(id);
   const firstTime = main.passed ? progress.complete(id) : false;
+  // Kapitel komplett: Der Bereich geht wieder online. Das ist der eine große Moment, daneben
+  // keine Funken, keine fliegenden XP und keine Level-Einblendung (der Level steht im Dialog).
+  const chapterDone = firstTime && course.chapterProgress(entry.chapterIndex, progress).complete;
   const firstBonus = bonus && bonus.passed ? progress.completeBonus(id) : false;
 
   let origin = null; // Karte, von der Funken und XP ausgehen
@@ -557,7 +568,7 @@ function showResult(r, { id, lesson, code, expertWasOpen, snippet = false }) {
   else sfx.hint();
   buddy.setMood(firstBonus ? "proud" : fine ? "happy" : "curious", { back: 6000 });
   if (origin) {
-    burst(origin.querySelector(".ico"));
+    if (!chapterDone) burst(origin.querySelector(".ico"));
     haptic(firstBonus ? [18, 60, 18] : 18);
   }
 
@@ -566,17 +577,14 @@ function showResult(r, { id, lesson, code, expertWasOpen, snippet = false }) {
   drawSidebar();
   drawLesson();
   const gained = (firstTime ? lesson.xp || 0 : 0) + (firstBonus ? lesson.expert.xp || 0 : 0);
-  const levelUp = course.stats(progress).level > levelBefore;
-  celebrate(levelBefore, { secrets, origin, gained });
-  // Kapitel komplett: der Bereich der Station geht wieder online
-  const entry = course.get(id);
-  if (firstTime && course.chapterProgress(entry.chapterIndex, progress).complete) {
-    setTimeout(() => regionOnline(entry), levelUp ? 3300 : 1100);
-  }
+  const level = course.stats(progress).level;
+  celebrate(levelBefore, { secrets, origin, gained, quiet: chapterDone });
+  if (chapterDone) setTimeout(() => regionOnline(entry, level > levelBefore ? level : 0), 1100);
 }
 
-function regionOnline(entry) {
-  if (isModalOpen()) return setTimeout(() => regionOnline(entry), 800);
+// newLevel: gerade erreichtes Level, 0 = keines
+function regionOnline(entry, newLevel) {
+  if (isModalOpen()) return setTimeout(() => regionOnline(entry, newLevel), 800);
   const actions = [];
   if (entry.lesson.id === course.finalId) {
     actions.push({ label: t("diploma.view"), primary: true, onClick: openDiploma });
@@ -595,7 +603,8 @@ function regionOnline(entry) {
     }
   }
   sfx.level();
-  showRegionOnline({ course, progress, chapterIndex: entry.chapterIndex, actions });
+  const note = newLevel ? `${icon("spark", { size: 16 })} ${t("banner.levelUp", { n: newLevel })} ${levelText(newLevel)}` : "";
+  showRegionOnline({ course, progress, chapterIndex: entry.chapterIndex, note, actions });
 }
 
 function openMap() {
@@ -639,10 +648,17 @@ function reportCheck(id, res, text, code, expert) {
   });
 }
 
+// Was ein neues Level bringt
+function levelText(level) {
+  const fresh = unlocksAt(level);
+  return fresh.length ? t("level.unlock", { name: fresh.join(", ") }) : t("level.text");
+}
+
 // Level-up, neue Abzeichen und Entdeckungen: XP fliegen in die Kopfzeile, ein neues
 // Level bekommt einen kurzen großen Moment, Abzeichen eine kleine Karte unter dem Ergebnis.
 // secrets: neu entdeckte geheime Abzeichen (IDs) · origin: Karte, von der XP fliegen
-function celebrate(levelBefore, { secrets = [], origin = null, gained = 0 } = {}) {
+// quiet: nur die Karte, ohne Bewegung und Klang (am Kapitelende spricht die Szene)
+function celebrate(levelBefore, { secrets = [], origin = null, gained = 0, quiet = false } = {}) {
   const s = course.stats(progress);
   const items = [];
   const levelUp = s.level > levelBefore;
@@ -657,15 +673,14 @@ function celebrate(levelBefore, { secrets = [], origin = null, gained = 0 } = {}
   }
   if (secrets.length) progress.save();
   updateHeader();
+  if (quiet) origin = null;
   if (gained && origin) flyXp(origin.querySelector(".ico") || origin, el.levelBadge, `+${gained} XP`);
-  if (levelUp) {
+  if (levelUp && !quiet) {
     setTimeout(() => {
       sfx.level();
-      const fresh = unlocksAt(s.level);
-      const text = fresh.length ? t("level.unlock", { name: fresh.join(", ") }) : t("level.text");
-      levelMoment({ level: s.level, title: t("banner.levelUp", { n: s.level }), text });
+      levelMoment({ level: s.level, title: t("banner.levelUp", { n: s.level }), text: levelText(s.level) });
     }, origin ? 700 : 0);
-  } else if (fresh.length || secrets.length) {
+  } else if (!quiet && (fresh.length || secrets.length)) {
     setTimeout(() => sfx.badge(), origin ? 450 : 0);
   }
   if (!items.length) return;

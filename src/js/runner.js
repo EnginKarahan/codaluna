@@ -66,14 +66,17 @@ export class PyRunner {
     return this.readyPromise;
   }
 
-  // Erneuter Versuch nach "failed" (z. B. Netz war weg).
+  // Erneuter Versuch nach "failed" oder wenn das Laden hängt (z. B. Netz war weg).
   retry() {
+    if (this.ready || this.running) return;
     this.bootFailures = 0;
-    this.readyPromise = new Promise((resolve, reject) => {
-      this._resolveReady = resolve;
-      this._rejectReady = reject;
-    });
-    this.readyPromise.catch(() => {});
+    if (this.status === "failed") {
+      this.readyPromise = new Promise((resolve, reject) => {
+        this._resolveReady = resolve;
+        this._rejectReady = reject;
+      });
+      this.readyPromise.catch(() => {});
+    }
     this._restart();
   }
 

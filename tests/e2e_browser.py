@@ -445,6 +445,126 @@ async def offline(browser, base):
     await ctx.close()
 
 
+CHAPTER_1 = ["s1-l1", "s1-l2", "s1-l3", "s1-l4", "s1-l5", "s1-boss1"]
+
+
+async def pictures(browser, base, shots):
+    """Denkbilder: abspielen, schrittweise, ausprobieren; Szene und ruhiges Kapitelende."""
+    ctx = await new_context(browser, viewport={"width": 1280, "height": 900})
+    page = await open_app(ctx, base, "s2-l6", done=CHAPTER_1 + ["s2-l2", "s2-l1", "s2-l3", "s2-l4", "s2-l5"])
+    errors = []
+    page.on("pageerror", lambda e: errors.append(str(e)))
+    pic = ".picture"
+    text = lambda: page.inner_text(pic + " .pic-count")
+    blocks = await page.evaluate("[...document.querySelectorAll('.lesson-body pre')].filter((p) => p.innerText.includes('while zahl')).length")
+    check("Denkbild steht anstelle des Codeblocks", blocks == 0 and await text() == "1/12", f"{blocks} {await text()}")
+    await asyncio.sleep(2.3)
+    check("Denkbild steht still, bis man es abspielt", await text() == "1/12", await text())
+    await page.click(pic + " .pic-step[data-step='1']")
+    await page.click(pic + " .pic-step[data-step='1']")
+    await page.click(pic + " .pic-step[data-step='-1']")
+    check("Denkbild: schrittweise vor und zurück", await text() == "2/12", await text())
+    await page.click(pic + " .pic-play")
+    await asyncio.sleep(2.5)
+    playing = await text()
+    await page.click(pic + " .pic-play")
+    await asyncio.sleep(2.3)
+    check("Denkbild: Abspielen läuft, Pause hält an", playing == "3/12" and await text() == "3/12", f"{playing} {await text()}")
+    before = await get_code(page)
+    await wait_idle(page, 60)
+    await page.click(pic + " .pic-try")
+    await wait_idle(page, 20)
+    out = await console_text(page)
+    check("Denkbild: Ausprobieren führt den Lektionscode aus", "Los!" in out and await get_code(page) == before, out[-80:])
+    if shots:
+        await page.screenshot(path=os.path.join(shots, "picture.png"))
+    await ctx.close()
+
+    # Letzte offene Lektion des Kapitels lösen: eine Szene, sonst bewegt sich nichts
+    ctx = await new_context(browser, viewport={"width": 1280, "height": 900})
+    page = await open_app(ctx, base, "s1-l1", done=CHAPTER_1[1:])
+    page.on("pageerror", lambda e: errors.append(str(e)))
+    off = await page.get_attribute(".scene svg", "aria-label")
+    check("Kapitelanfang zeigt den Bereich im Ruhemodus", off == "Funkraum im Ruhemodus", str(off))
+    await page.evaluate("""() => {
+      window.__fx = [];
+      new MutationObserver((ms) => { for (const m of ms) for (const n of m.addedNodes) {
+        if (n.nodeType === 1 && /^fx-/.test(n.className)) window.__fx.push(String(n.className)); } })
+        .observe(document.body, { childList: true, subtree: true });
+    }""")
+    await wait_idle(page, 60)
+    await run(page, 'print("Hallo, hier ist Polaris!")\n')
+    try:
+        await page.wait_for_selector(".region-modal", timeout=8000)
+        on = await page.get_attribute(".region-modal .scene svg", "aria-label")
+        fx = await page.evaluate("window.__fx")
+        lumo = await page.query_selector(".region-modal .region-lumo") is not None
+        check("Kapitelende: nur die Szene, keine Funken und fliegenden XP", on == "Funkraum wieder in Betrieb" and not fx and not lumo, f"{on} {fx}")
+        if shots:
+            await asyncio.sleep(1.8)
+            await page.screenshot(path=os.path.join(shots, "chapter-done.png"))
+    except Exception as e:
+        check("Kapitelende: nur die Szene, keine Funken und fliegenden XP", False, str(e)[:120])
+    check("Denkbilder und Szenen: keine JavaScript-Fehler", not errors, "; ".join(errors[:3]))
+    await ctx.close()
+
+
+async def broken_network(browser, base):
+    """Abgebrochene oder hängende Downloads beim Start: Python fängt sich, oder es gibt einen Knopf."""
+    async def start(pattern, handler, clock=False):
+        ctx = await new_context(browser, viewport={"width": 1280, "height": 800}, service_workers="block")
+        page = await ctx.new_page()
+        await page.add_init_script("localStorage.setItem('pyquest.onboarded.v1','1')")
+        if clock:
+            await page.clock.install()
+        await ctx.route(pattern, handler)
+        await page.goto(base + "/")
+        return ctx, page
+
+    seen = []
+    async def abort_first(route):
+        seen.append(route.request.url)
+        await (route.abort("failed") if len(seen) == 1 else route.continue_())
+    ctx, page = await start("**/pyodide.asm.wasm", abort_first)
+    check("Abgebrochener Python-Download: neuer Versuch von selbst", await wait_idle(page, 20) is not None and len(seen) == 2, str(len(seen)))
+    await ctx.close()
+
+    stuck = []
+    async def hang(route):
+        if stuck and stuck[0] == "frei":
+            await route.continue_()
+        else:
+            stuck.append(route)  # nie beantworten, wie bei einem toten Netz
+    ctx, page = await start("**/python_stdlib.zip", hang, clock=True)
+    await page.wait_for_selector("#app .lesson-body")
+    await asyncio.sleep(0.5)
+    early = await page.query_selector(".result-card.warn") is not None
+    await page.clock.fast_forward(31000)
+    try:
+        await page.wait_for_selector(".result-card.warn .btn-primary", timeout=3000)
+        stuck.insert(0, "frei")
+        await page.click(".result-card.warn .btn-primary")
+        ok = await wait_idle(page, 20) is not None
+    except Exception:
+        ok = False
+    check("Hängender Python-Download: Hinweis mit „Erneut versuchen“ hilft", ok and not early)
+    check("Der Hinweis verschwindet, sobald Python da ist", ok and await page.query_selector(".result-card.warn") is None)
+    await ctx.close()
+
+    ctx, page = await start("**/src/js/view-map.js", lambda route: route.abort("failed"))
+    try:
+        await page.wait_for_selector("#boot button", timeout=5000)
+        ok = await page.is_visible("#boot button") and not await page.is_visible("#boot .spinner")
+        await ctx.unroute("**/src/js/view-map.js")
+        async with page.expect_navigation():
+            await page.click("#boot button")
+        ok = ok and await wait_idle(page, 20) is not None
+    except Exception:
+        ok = False
+    check("Fehlende App-Datei beim Start: „Neu laden“ statt ewigem Startbild", ok)
+    await ctx.close()
+
+
 PROGRESS = "pyquest.progress.v2"
 
 
@@ -596,6 +716,7 @@ async def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--shots", help="Ordner für Screenshots")
     ap.add_argument("--url", help="laufende Instanz testen statt serve.py zu starten")
+    ap.add_argument("--only", help="nur dieser Abschnitt, z. B. layout")
     ap.add_argument("--browser", choices=["chromium", "firefox", "webkit"], default="chromium")
     args = ap.parse_args()
     if args.shots:
@@ -629,9 +750,17 @@ async def main():
                 two_windows(browser, base),
                 saving(browser, base),
                 layout(browser, base, args.shots),
+                broken_network(browser, base),
+                pictures(browser, base, args.shots),
             ]
             if args.browser == "chromium":
                 sections.append(offline(browser, base))
+            if args.only:
+                wanted = [s for s in first + sections if s.__name__ == args.only]
+                for s in first + sections:
+                    if s not in wanted:
+                        s.close()
+                first, sections = wanted, []
             for group in (first, sections):
                 for outcome in await asyncio.gather(*group, return_exceptions=True):
                     if isinstance(outcome, BaseException):

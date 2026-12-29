@@ -143,12 +143,13 @@ das Responsive-Verhalten.
 .icon .icon-<name> (icons.js) · [data-icon] (Platzhalter in index.html) · .modal-x · .toast .toast-ico · .toast.lock
 .lumo(.lumo-idle/-think/-listen/-happy/-proud/-curious/-glitch/-sleep) > .lumo-body .lumo-hull .lumo-visor .lumo-eye .lumo-rotor
 #buddy .buddy (Lumo im Konsolenkopf) · .result-card.talk .buddy-ico · .result-card.pause
-.try-btn · pre.can-try · .story(.boss) .story-lumo .story-text .story-who .story-jump · .region-banner .rb-icon
+.try-btn · pre.can-try · .story(.boss) .story-lumo .story-text .story-who .story-jump · .region-banner .rb-icon · .scene(.scene-wake)
+.picture .pic-frame .pic-svg .pic-keys(.pic-try .pic-play .pic-step) figcaption(.pic-count .pic-text), Zeichnungen: .db-* .sz-* in pictures.css
 .lesson-kicker.boss · .lesson-item.map-entry · .strand-head · .chapter-title.side .ch-icon
 .stage-card .stage-screen .stage-info .stage-world .stage-world-info .eq · #share-btn .share-link
 .fx-layer .fx-spark .fx-xp .fx-pulse .fx-level .fx-level-card .fx-level-n
 .progress-modal .pg-goal .goal-opt(.active) .badge.secret · .workshop-modal .ws-grid .ws-opt(.active/.locked) .ws-swatch .ws-lumo
-.map-modal .map-frame .map-svg .map-ground .map-node(.offline/.partly/.online/.locked/.flash) .map-list .map-item · .region-modal
+.map-modal .map-frame .map-svg .map-ground .map-node(.offline/.partly/.online/.locked) .map-list .map-item · .region-modal
 :root[data-skin=amber|night|aurora|sunset|mono] (Editor-Farben) · --lumo-light (Lumos Licht)
 ```
 

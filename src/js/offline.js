@@ -47,7 +47,7 @@ export function initOffline(el) {
   if (el.offlineBtn) el.offlineBtn.onclick = () => prepareOffline(el);
 }
 
-// Fehlt auf dem Server nur eine Datei der CORE-Liste, scheitert die ganze Installation. Ohne diese
+// Fehlt auf dem Server nur eine Datei der CORE-Liste oder bricht das Netz ab, scheitert die ganze Installation. Ohne diese
 // Meldung merkt das niemand: Neue Besucher haben kein Offline, alte behalten die vorige Fassung.
 function watchInstall(reg) {
   const watch = (worker) => {
@@ -55,7 +55,7 @@ function watchInstall(reg) {
     const onChange = () => {
       worker.removeEventListener("statechange", onChange);
       if (worker.state !== "redundant") return;
-      const e = new Error("Service Worker ließ sich nicht installieren – fehlt eine Datei auf dem Server?");
+      const e = new Error("Service Worker ließ sich nicht installieren – Netz unterbrochen, oder auf dem Server fehlt eine Datei");
       console.error(e.message);
       logError("serviceWorker.install", e);
     };

@@ -1,0 +1,188 @@
+/* =========================================================================
+   Denkbilder in den Lektionen (src/js/picture.js, src/pictures) und
+   Szenen der Bereiche (src/js/scene.js, src/scenes).
+   Bewegung nur auf Knopfdruck bzw. einmalig, wenn ein Bereich erwacht.
+   ========================================================================= */
+.picture { margin: 18px 0; color: var(--text); }
+.pic-frame { background: var(--surface); border: 1px solid var(--border-soft); border-bottom: none; border-radius: var(--r-md) var(--r-md) 0 0; overflow: hidden; }
+.pic-frame .pic-svg { max-width: 400px; margin: 0 auto; }
+.pic-keys {
+  display: flex; flex-wrap: wrap; align-items: center;
+  container-type: inline-size;
+  background: var(--surface);
+  border: 1px solid var(--border-soft);
+  border-radius: 0 0 var(--r-md) var(--r-md);
+}
+.pic-keys .try-btn {
+  position: static; flex: auto; justify-content: center;
+  width: auto; min-height: 44px; margin: 0; padding: 0 6px; gap: 5px;
+  color: var(--text);
+  border: none; border-radius: var(--r-sm);
+}
+.pic-keys .pic-try { justify-content: start; padding-left: 12px; color: var(--teal-ink); }
+.pic-keys .pic-play { min-width: 91px; }
+.pic-step {
+  display: grid; place-items: center; flex: none;
+  width: 44px; height: 44px; padding: 0;
+  color: var(--text); background: transparent;
+  border: none; border-radius: var(--r-sm);
+  cursor: pointer;
+}
+.pic-keys button:hover { background: var(--surface-2); }
+.pic-keys [aria-disabled="true"] { color: var(--text-faint); background: transparent; cursor: not-allowed; }
+.pic-keys button:focus-visible { outline-offset: -3px; }
+@container (max-width: 320px) {
+  .pic-keys .pic-play { min-width: 76px; }
+  .pic-play .icon { display: none; }
+  .pic-keys .pic-try { padding-inline: 8px 3px; }
+}
+.picture figcaption { display: flex; gap: 12px; align-items: baseline; margin-top: 9px; font-size: 16px; line-height: 1.45; }
+.pic-text { overflow-wrap: anywhere; }
+.pic-count { flex: none; font: 13px var(--mono); color: var(--text-muted); }
+
+/* ---- Zeichnungen der Denkbilder ---- */
+.pic-svg { display: block; width: 100%; height: auto; color: var(--text); }
+.pic-svg :is(path, rect, circle, ellipse) { vector-effect: non-scaling-stroke; }
+.pic-svg text {
+  /* Im lokalen Mono-Schnitt fehlen ğ, ş und Ş. */
+  font-family: "JetBrains Mono", var(--font), var(--mono);
+  font-feature-settings: "liga" 0, "calt" 0;
+  font-variant-ligatures: none;
+  white-space: pre;
+  text-rendering: geometricPrecision; /* sonst runden manche Systeme die Zeichenbreite auf */
+  fill: currentColor;
+  stroke: none;
+}
+.db-fett { font-weight: 700; }
+.db-hier { color: var(--accent-ink); }
+.db-fertig { color: var(--teal-ink); }
+.db-leise { color: var(--text-muted); }
+.db-voll { fill: currentColor; stroke: none; }
+.db-band { fill: var(--accent-weak); stroke: none; }
+.db-metall { fill: var(--surface-2); stroke: var(--text-muted); }
+.db-glas { fill: var(--surface); stroke: var(--text-muted); }
+.db-fuellung { fill: var(--surface-3); stroke: var(--text-muted); }
+.db-konsole { fill: var(--chrome); stroke: var(--text-muted); }
+.db-prompt { stroke: var(--chrome-muted); }
+.db-ausgabe { color: var(--chrome-text); }
+.db-weg { stroke-width: 1.6; }
+@media (prefers-reduced-motion: no-preference) {
+  /* Nur der Wechsel nach vorn löst einen Impuls aus. Kein Effekt beim Laden. */
+  .pic-forward .db-nadel { animation: db-messen .4s ease-out; }
+  .pic-forward .db-weit { --winkel: -160deg; }
+  .pic-forward .db-rolle { animation: db-wechsel .42s ease-in-out; }
+  .pic-forward .db-signal { animation: db-spur .38s linear; }
+  .pic-forward .db-zweiter { animation-delay: .32s; animation-fill-mode: backwards; }
+  .pic-forward .db-danach { animation: db-senden .15s .64s backwards; }
+  .pic-forward .db-danach .db-signal { animation-delay: .64s; }
+  .pic-forward .db-start { animation: db-fahrt .55s ease-in-out; }
+  .pic-forward .db-druck { animation: db-ausgabe .18s ease-out; }
+}
+@keyframes db-messen { from { transform: rotate(var(--winkel, -80deg)); } }
+@keyframes db-wechsel { from { transform: translateY(44px); } }
+@keyframes db-fahrt { from { transform: translateX(-27px); } }
+@keyframes db-ausgabe { from { transform: translateY(5px); } }
+@keyframes db-senden { from { opacity: 0; } to { opacity: 1; } }
+@keyframes db-spur {
+  from { stroke-dasharray: 1; stroke-dashoffset: 1; }
+  to { stroke-dasharray: 1; stroke-dashoffset: 0; }
+}
+.pic-svg .db-raster { vector-effect: none; stroke: var(--chrome-muted); }
+.db-pixel, .db-pixelreihe { stroke: none; }
+.db-pixel { fill: var(--accent); }
+.db-pixelreihe { fill: var(--teal); }
+@media (prefers-reduced-motion: no-preference) {
+  .pic-forward .db-ein { animation: db-ankommen .4s ease-out; }
+  .pic-forward .db-links { animation: db-tausch .65s ease-in-out; }
+  .pic-forward .db-rechts { animation: db-tausch .65s ease-in-out; --abstand: -172px; }
+}
+@keyframes db-ankommen { from { transform: translateY(-76px); } }
+@keyframes db-tausch {
+  from { transform: translateX(var(--abstand, 172px)); }
+  15% { transform: translateX(var(--abstand, 172px)) translateY(-8px); opacity: 0; }
+  70% { transform: translateY(-8px); opacity: 0; }
+}
+
+/* ---- Szenen ---- */
+.scene { margin: 18px 0 0; }
+.scene .pic-svg { max-width: 560px; border-radius: var(--r-md); }
+.scene + .region-banner { margin-top: 0; border-top: none; }
+.sz-scene {
+  color: var(--text);
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.6;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.sz-scene :is(path, rect, circle) { vector-effect: non-scaling-stroke; }
+.sz-scene .db-metall { fill: var(--surface-2); stroke: var(--text-muted); }
+.sz-scene .db-glas { fill: var(--surface); stroke: var(--text-muted); }
+.sz-scene .db-leise { color: var(--text-muted); }
+.sz-scene .db-fertig { color: var(--teal-ink); }
+.sz-scene .db-nacht { fill: var(--chrome); stroke: var(--text-muted); }
+.sz-scene .db-stern { stroke: var(--chrome-muted); }
+.sz-scene .db-eis { fill: var(--chrome-line); stroke: var(--chrome-muted); }
+.sz-scene .db-spiegel { fill: var(--chrome-line); stroke: var(--chrome-text); }
+.sz-scene .db-funk { stroke: var(--teal-soft); }
+.sz-scene .db-ruht { transform: rotate(-12deg); }
+.sz-scene .db-sendet { transform: rotate(34deg); }
+
+.sz-off { fill: var(--chrome-faint); opacity: .56; stroke: none; }
+.sz-running .sz-off { opacity: .21; }
+.sz-lit { fill: var(--teal-soft); stroke: none; }
+.sz-cursor { fill: var(--accent); stroke: none; }
+.sz-liquid { fill: var(--teal-ink); stroke: none; }
+.sz-etched { stroke: var(--surface); }
+.sz-ink { fill: currentColor; stroke: none; }
+
+@media (prefers-reduced-motion: no-preference) {
+  .scene-wake .sz-radio .db-sendet { animation: sz-turn .8s ease-in-out; }
+  .scene-wake .sz-radio .db-welle { animation: sz-trace .65s linear; }
+  .scene-wake .sz-radio g.db-funk path { animation: sz-show .16s .8s backwards; }
+  .scene-wake .sz-radio g.db-funk path:nth-child(2) { animation-delay: 1s; }
+  .scene-wake .sz-radio g.db-funk path:nth-child(3) { animation-delay: 1.2s; }
+
+  .scene-wake .sz-step-1 { animation: sz-show .18s .08s backwards; }
+  .scene-wake .sz-step-2 { animation: sz-show .18s .36s backwards; }
+  .scene-wake .sz-step-3 { animation: sz-show .18s .64s backwards; }
+
+  .scene-wake .sz-step-4 { animation: sz-show .18s .92s backwards; }
+  .scene-wake .sz-shutter { animation: sz-lift 1s .16s ease-in-out backwards; }
+  .scene-wake .sz-drive { animation: sz-roll .56s .94s ease-in-out backwards; }
+  .scene-wake .sz-mast { animation: sz-raise .5s .55s ease-out backwards; }
+
+  .scene-wake .sz-align-0 { --sz-angle: -12deg; }
+  .scene-wake .sz-align-1 { --sz-angle: 4deg; }
+  .scene-wake .sz-align-2 { --sz-angle: 17deg; }
+  .scene-wake .sz-sort-0 { --sz-angle: -17deg; }
+  .scene-wake .sz-sort-1 { --sz-angle: 7deg; }
+  .scene-wake .sz-sort-2 { --sz-angle: 17deg; }
+  .scene-wake :is(.sz-align-0, .sz-align-1, .sz-align-2, .sz-sort-0, .sz-sort-1, .sz-sort-2) {
+    animation: sz-align .48s ease-in-out;
+  }
+  .scene-wake .sz-slide { animation: sz-slide .46s .08s ease-out backwards; }
+  .scene-wake .sz-sample { animation: sz-fill .56s .48s ease-in-out backwards; }
+  .scene-wake .sz-read { animation: sz-measure .55s .96s ease-in-out backwards; }
+
+  .scene-wake .sz-network { animation: sz-show .4s .78s backwards; }
+  .scene-wake .sz-pixels { animation: sz-scan .66s .93s ease-out backwards; }
+}
+
+@keyframes sz-show { from { opacity: 0; } to { opacity: 1; } }
+@keyframes sz-turn { from { transform: rotate(-12deg); } to { transform: rotate(34deg); } }
+@keyframes sz-trace {
+  from { stroke-dasharray: 1; stroke-dashoffset: 1; }
+  to { stroke-dasharray: 1; stroke-dashoffset: 0; }
+}
+@keyframes sz-lift { from { transform: translateY(100px); } }
+@keyframes sz-roll { from { transform: translateX(-38px); } }
+@keyframes sz-raise { from { transform: rotate(72deg); } }
+@keyframes sz-align { from { transform: rotate(var(--sz-angle)); } to { transform: rotate(0deg); } }
+@keyframes sz-slide { from { transform: translateX(-92px); } }
+@keyframes sz-fill { from { transform: scaleY(0); } }
+@keyframes sz-measure { from { transform: rotate(-78deg); } }
+@keyframes sz-scan {
+  from { clip-path: inset(0 0 100% 0); }
+  to { clip-path: inset(0); }
+}

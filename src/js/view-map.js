@@ -7,6 +7,7 @@ import { openModal } from "/src/js/ui.js";
 import { lumo } from "/src/js/companion.js";
 import { escapeHtml } from "/src/js/errors.js";
 import { icon } from "/src/js/icons.js";
+import { sceneHtml } from "/src/js/scene.js";
 
 const HEX = (x, y, r) =>
   [0, 1, 2, 3, 4, 5]
@@ -45,8 +46,8 @@ function mapIcon(name) {
   return icon(name, { size: 24 }).replace("<svg ", '<svg x="0" y="0" ').replace('stroke-width="1.6"', 'stroke-width="1.5"');
 }
 
-// SVG der Station. highlight: Kapitelindex, der gerade online gegangen ist
-export function mapSvg({ course, progress, currentChapter = -1, highlight = -1 }) {
+// SVG der Station
+export function mapSvg({ course, progress, currentChapter = -1 }) {
   const stars = Array.from({ length: 34 }, (_, i) => {
     const x = (i * 97) % 400;
     const y = (i * 53) % 120;
@@ -67,7 +68,7 @@ export function mapSvg({ course, progress, currentChapter = -1, highlight = -1 }
       const st = regionState(course, progress, ci);
       const label = `${r.name}: ${t("map.count", { done: st.done, n: st.total })}`;
       const ring = st.total ? (st.done / st.total) * 2 * Math.PI * 34 : 0;
-      return `<g class="map-node ${st.state}${st.open ? "" : " locked"}${ci === highlight ? " flash" : ""}" data-chapter="${ci}"
+      return `<g class="map-node ${st.state}${st.open ? "" : " locked"}" data-chapter="${ci}"
           tabindex="0" role="button" aria-label="${escapeHtml(label)}">
         <circle class="map-glow" cx="${x}" cy="${y}" r="40"/>
         <polygon class="map-hex" points="${HEX(x, y, 28)}"/>
@@ -141,18 +142,20 @@ export function showMap({ course, progress, currentId, onPick, onLocked }) {
 }
 
 // „Bereich wieder online“: nach dem letzten erledigten Einsatz eines Kapitels.
-// actions: [{label, primary, onClick}]
-export function showRegionOnline({ course, progress, chapterIndex, actions = [] }) {
+// Der Bereich erwacht vor den Augen. Nebenstränge haben keine Szene, dort zeigt die Karte den neuen Stand.
+// note: zusätzliche Zeile, z. B. ein neues Level · actions: [{label, primary, onClick}]
+export function showRegionOnline({ course, progress, chapterIndex, note = "", actions = [] }) {
   const ch = course.chapters[chapterIndex];
   const r = course.region(ch);
   const m = openModal({
     label: t("map.onlineTitle", { name: r.name }),
     className: "region-modal",
     html: `
-      <div class="region-lumo" aria-hidden="true">${lumo("proud", { size: 76 })}</div>
+      ${r.scene ? sceneHtml(r.scene, true, r.name, { wake: true }) : `<div class="region-lumo" aria-hidden="true">${lumo("proud", { size: 76 })}</div>`}
       <h2>${icon(r.icon, { size: 22 })} ${t("map.onlineTitle", { name: escapeHtml(r.name) })}</h2>
       ${r.outro ? `<p>${r.outro}</p>` : ""}
-      <div class="map-frame small">${mapSvg({ course, progress, currentChapter: chapterIndex, highlight: chapterIndex })}</div>
+      ${note ? `<p class="region-note">${note}</p>` : ""}
+      ${r.scene ? "" : `<div class="map-frame small">${mapSvg({ course, progress, currentChapter: chapterIndex })}</div>`}
       <div class="modal-actions"></div>`,
   });
   const row = m.el.querySelector(".modal-actions");

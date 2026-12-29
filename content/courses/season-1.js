@@ -6,13 +6,15 @@
 // für alle Sprachen gleich – deshalb prüfen sie sprachneutral: Code-Struktur (AST),
 // Zahlen in der Ausgabe und versteckte Testläufe mit vorgegebenen Eingaben.
 //
-// Kapitel-Schema: id, title, region {icon (Name aus src/js/icons.js), name, pos [x, y] auf der Stationskarte, intro, outro},
+// Kapitel-Schema: id, title, region {icon (Name aus src/js/icons.js), name, pos [x, y] auf der Stationskarte, intro, outro,
+//   scene? (Zeichnung aus src/scenes)},
 //   strand? ("drone", "glitch": Nebenmissionen neben dem Hauptkurs, siehe course.js)
 //
 // Lektions-Schema:
 //   id, type ("lesson" | "boss" | "final"), title, story (Missions-Aufhänger, 1–2 Sätze),
 //   requires? (Lektion des Hauptkurses, die vorher erledigt sein muss),
 //   repair? (Fehler finden ist die Aufgabe: Fehlerkarte ohne „Übernehmen“, gilt im Strang "glitch" immer), intro (HTML), taskHtml, hints[],
+//   picture? {id, pre, bonus} (Denkbild anstelle eines Codeblocks, siehe src/js/picture.js),
 //   starterCode, solution, xp,
 //   tests?: [{inputs, fill, seed, randint, probe}]   versteckte Testläufe
 //   check(r) -> need(...)                              siehe content/lib/check-kit.js
@@ -84,7 +86,7 @@ const course = {
     {
       id: "c1",
       title: "Erste Befehle",
-      region: { icon: "antenna", name: "Funkraum", pos: [88, 150],
+      region: { icon: "antenna", name: "Funkraum", scene: "funkraum", pos: [88, 150],
         intro: "Der Funkraum ist dunkel. Wenn die Station wieder sprechen soll, braucht sie Befehle – und die schreibst du.",
         outro: "Die Station spricht, rechnet und fragt wieder zurück. Lumo dreht vor Freude eine Runde und will hinaus aufs Eis: Unter „Außeneinsätze“ im Lernpfad kannst du Lumo schon steuern. Als Nächstes lernt die Station, selbst zu entscheiden." },
       lessons: [
@@ -143,6 +145,7 @@ eines Texts eine neue Zeile.</p>
         },
         {
           id: "s1-l2",
+          picture: { id: "variable", bonus: true },
           title: "Merken mit Variablen",
           story: "Die Station hat ihr Gedächtnis verloren. Bring ihr bei, sich etwas zu merken – fang mit deiner Lieblingszahl an.",
           intro: `
@@ -287,6 +290,7 @@ Zellen übrig bleiben.</p>`,
         },
         {
           id: "s1-l4",
+          picture: { id: "platzhalter" },
           title: "Verrückte Geschichten",
           story: "Der Funk empfängt nur Wortfetzen: ein Tier, ein Ort. Mach daraus die verrückteste Funknachricht des Eismonds.",
           intro: `
@@ -477,12 +481,13 @@ erzeugt eine Linie aus 20 Gleichheitszeichen.</p>
     {
       id: "c2",
       title: "Entscheidungen & Schleifen",
-      region: { icon: "hangar", name: "Hangar", pos: [196, 200],
+      region: { icon: "hangar", name: "Hangar", scene: "hangar", pos: [196, 200],
         intro: "Im Hangar warten Türen, Rover und Signallampen. Damit sie selbst entscheiden und Dinge wiederholen, brauchen sie Bedingungen und Schleifen.",
         outro: "Das Hangartor öffnet sich, und draußen glitzert das Eis. Mit Schleifen und Sensoren findet Lumo bei den Außeneinsätzen jetzt auch Wege, die niemand vorher kennt. Als Nächstes lernt die Station, Dinge zu sammeln und eigene Befehle zu verstehen." },
       lessons: [
         {
           id: "s2-l2",
+          picture: { id: "vergleich" },
           title: "Wahr oder falsch?",
           story: "Die Sensoren im Hangar melden nur noch True oder False. Teste, ob du ihre Sprache verstehst.",
           intro: `
@@ -546,6 +551,7 @@ zwischen 10 und 15 liegt. Gib das Ergebnis aus.</p>`,
         },
         {
           id: "s2-l1",
+          picture: { id: "wenn-dann", pre: 1 },
           title: "Wenn … dann …",
           story: "Die Hangartür öffnet sich nur bei genug Energiepunkten. Bring ihr bei, auch freundlich Nein zu sagen.",
           intro: `
@@ -705,6 +711,7 @@ Kapitel 3. <code>random.choice(preise)</code> zieht zufällig einen Eintrag dara
         },
         {
           id: "s2-l4",
+          picture: { id: "for-schleife", pre: 1 },
           title: "Beat wiederholen",
           story: "Die Lautsprecher im Hangar knacken wieder. Zeit für den ersten Beat seit Jahren – lass ihn sich wiederholen!",
           intro: `
@@ -857,6 +864,7 @@ Wer mag, baut eine Treppe: <code>pixel(i, i, "gelb")</code>.</p>`,
         },
         {
           id: "s2-l6",
+          picture: { id: "while-schleife" },
           title: "Solange, bis …",
           story: "Der Rover steht startbereit auf der Rampe. Fehlt nur noch der Countdown.",
           intro: `
@@ -1052,12 +1060,13 @@ den Wert bei jedem Tipp.</p>`,
     {
       id: "c3",
       title: "Sammlungen & eigene Befehle",
-      region: { icon: "flask", name: "Labor", pos: [304, 150],
+      region: { icon: "flask", name: "Labor", scene: "labor", pos: [304, 150],
         intro: "Im Labor liegen Vorräte, Proben und Notizen durcheinander. Listen, Dictionaries und eigene Befehle bringen Ordnung hinein.",
         outro: "Alles hat seinen Platz, und die Bord-KI erkennt dich als Crew-Mitglied. Als Nächstes setzt du alles zusammen: ein Spiel, einen Geheimcode und das erste Bild für die Zentrale." },
       lessons: [
         {
           id: "s3-l1",
+          picture: { id: "liste" },
           title: "Listen – deine Sammlung",
           story: "Im Labor liegt alles durcheinander. Fang mit einer Liste an – Proben, Musik für die Nachtschicht, egal was.",
           intro: `
@@ -1129,6 +1138,7 @@ print(playlist[0])   # der erste Eintrag</code></pre>
         },
         {
           id: "s3-l2",
+          picture: { id: "liste-aendern" },
           title: "Listen verändern",
           story: "Neue Vorräte sind angekommen. Füg sie der Liste hinzu und sortier das Chaos.",
           intro: `
@@ -1200,6 +1210,7 @@ dreht die Reihenfolge um.</p>
         },
         {
           id: "s3-l3",
+          picture: { id: "for-liste" },
           title: "Für jedes Ding …",
           story: "Ich soll jeden Eintrag der Liste prüfen, einen nach dem anderen. Mit einer Schleife geht das in Sekunden.",
           intro: `
@@ -1264,6 +1275,7 @@ zusammen (ohne <code>sum()</code>) und gib die Summe aus.</p>`,
         },
         {
           id: "s3-l4",
+          picture: { id: "bauplan" },
           title: "Eigene Befehle bauen",
           story: "Jeden Tag kommen Besucher in die Station, und ich begrüße jeden einzeln. Bau mir einen Befehl, der das übernimmt.",
           intro: `
@@ -1353,6 +1365,7 @@ Platzhalter und heißt „hier passiert noch nichts“. Ersetze ihn durch deinen
         },
         {
           id: "s3-l5",
+          picture: { id: "funktion" },
           title: "Etwas zurückgeben",
           story: "Die Messgeräte liefern drei Werte, aber der Mittelwert fehlt. Bau eine Funktion, die ihn zurückgibt – für alle Zahlen.",
           intro: `
@@ -1427,6 +1440,7 @@ zweiten und <code>c</code> den dritten.</p>`,
         },
         {
           id: "s3-l6",
+          picture: { id: "woerterbuch" },
           title: "Dictionaries – Name & Wert",
           story: "Jedes Crew-Mitglied hat eine Ausrüstungskarte mit Namen und Werten. Ergänze deine.",
           intro: `
@@ -1496,6 +1510,7 @@ print(held["level"])   # 3</code></pre>
         },
         {
           id: "s3-boss3",
+          picture: { id: "quizkarte" },
           type: "boss",
           title: "Dein Mini-Quiz",
           story: "Die Bord-KI lässt nur Crew-Mitglieder ins Labor, die ihr Quiz bestehen. Dreh den Spieß um und bau selbst ein Quiz!",
@@ -1629,7 +1644,7 @@ Karten in der Liste.</p>`,
     {
       id: "c4",
       title: "Alles zusammen",
-      region: { icon: "monitor", name: "Zentrale", pos: [196, 84],
+      region: { icon: "monitor", name: "Zentrale", scene: "zentrale", pos: [196, 84],
         intro: "In der Zentrale laufen alle Systeme zusammen. Hier zeigt sich, was du kannst: Spiele, Codes, Bilder und echte Messdaten.",
         outro: "Station Polaris leuchtet wieder! Ab jetzt baust du deine eigenen Module. Im Spielplatz kannst du jederzeit weiterbauen, und mit „Teilen“ zeigst du anderen, was du gebaut hast." },
       lessons: [
@@ -1735,6 +1750,7 @@ erhöht. Was steht also nach 4 Runden in <code>runde</code>?</p>`,
         },
         {
           id: "s4-l2",
+          picture: { id: "verschiebung", pre: 1 },
           title: "Geheime Codes",
           story: "Ein fremdes Signal ist angekommen, aber verschlüsselt. Verschieb jeden Buchstaben und finde heraus, was drinsteht.",
           intro: `
@@ -1843,6 +1859,7 @@ negativem Versatz entschlüsselt sie wieder.</p>`,
         },
         {
           id: "s4-l3",
+          picture: { id: "bildpunkte" },
           title: "Zeichnen mit Code",
           story: "Der große Bildschirm in der Zentrale ist wieder an – und noch ganz leer. Mal das erste Bild!",
           intro: `
@@ -1947,6 +1964,7 @@ Schleifen, zum Beispiel ein Rechteck, ein Muster oder ein Bild aus einer Textlis
         },
         {
           id: "s4-l4",
+          picture: { id: "messwerte" },
           title: "Echte Daten auswerten",
           story: "Die Sensoren im Gewächshaus der Station haben sechs Tage lang die Temperatur gemessen. Werte die Daten aus.",
           intro: `

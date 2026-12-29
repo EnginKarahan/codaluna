@@ -89,6 +89,26 @@ function lockDown() {
   }
 }
 
+// Bricht der Download von pyodide.asm.wasm ab (z. B. Wechsel von WLAN zu Mobilfunk), schreibt Pyodide
+// nur eine Warnung in die Konsole und wartet danach für immer. Deshalb hier selbst hinhören.
+// Liefert ein Promise, das nur scheitern kann; stop() stellt die Originale wieder her.
+function watchWasm() {
+  const original = {};
+  let fail;
+  const failed = new Promise((_, reject) => (fail = reject));
+  for (const name of ["instantiateStreaming", "instantiate"]) {
+    const fn = WebAssembly[name];
+    if (!fn) continue;
+    original[name] = fn;
+    WebAssembly[name] = (...args) => {
+      const p = fn.apply(WebAssembly, args);
+      p.catch(fail);
+      return p;
+    };
+  }
+  return { failed, stop: () => Object.assign(WebAssembly, original) };
+}
+
 async function boot(msg) {
   if (msg.ctrl) {
     ctrl = new Int32Array(msg.ctrl);
@@ -96,7 +116,9 @@ async function boot(msg) {
     interrupt = new Uint8Array(msg.interrupt);
   }
   try {
-    py = await loadPyodide({ indexURL: "/vendor/pyodide/" });
+    const wasm = watchWasm();
+    py = await Promise.race([loadPyodide({ indexURL: "/vendor/pyodide/" }), wasm.failed]);
+    wasm.stop();
     if (interrupt) py.setInterruptBuffer(interrupt);
     // Fallback-Kanäle (während eines Laufs leitet pqrt die Ausgabe selbst um)
     py.setStdout({ batched: (s) => out("o", s + "\n") });

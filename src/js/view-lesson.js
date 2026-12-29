@@ -4,6 +4,8 @@ import { t } from "/src/js/i18n.js";
 import { SANDBOX_ID } from "/src/js/course.js";
 import { lumo } from "/src/js/companion.js";
 import { icon } from "/src/js/icons.js";
+import { sceneHtml } from "/src/js/scene.js";
+import { mountPicture } from "/src/js/picture.js";
 
 // ctx: { course, progress, id, hintsShown, expertOpen,
 //        onSelect(id), onHint(), onExpertToggle(open), onExpertSolution(), onTry(code) }
@@ -62,7 +64,8 @@ export function renderLessonPane(pane, ctx) {
   const first = course.chapterEntries(entry.chapterIndex)[0] === entry;
   const regionHtml =
     first && region.intro
-      ? `<div class="region-banner"><span class="rb-icon" aria-hidden="true">${icon(region.icon, { size: 20 })}</span><p><b>${region.name}.</b> ${region.intro}</p></div>`
+      ? `${region.scene ? sceneHtml(region.scene, course.chapterProgress(entry.chapterIndex, progress).complete, region.name) : ""}
+        <div class="region-banner"><span class="rb-icon" aria-hidden="true">${icon(region.icon, { size: 20 })}</span><p><b>${region.name}.</b> ${region.intro}</p></div>`
       : "";
   const storyHtml = story
     ? `<div class="story${boss ? " boss" : ""}">
@@ -111,6 +114,7 @@ export function renderLessonPane(pane, ctx) {
   if (nextEl) nextEl.onclick = () => ctx.onSelect(next.lesson.id);
   const jump = pane.querySelector(".story-jump");
   if (jump) jump.onclick = () => pane.querySelector(".task").scrollIntoView({ behavior: "smooth", block: "start" });
+  if (lesson.picture) mountPicture(pane, lesson.picture, ctx.onTry);
   addTryButtons(pane, ctx.onTry);
 }
 

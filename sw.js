@@ -12,7 +12,7 @@
 // Jede Antwort bekommt COOP/COEP/CORP, falls der Server sie nicht setzt – damit
 // SharedArrayBuffer (input(), Stop) auch auf Hosts ohne eigene Header funktioniert.
 
-const VERSION = "ab27690c28"; // wird von tools/sw-version.mjs gesetzt
+const VERSION = "6da34e4901"; // wird von tools/sw-version.mjs gesetzt
 const CORE_CACHE = `pyquest-core-${VERSION}`;
 const VENDOR_CACHE = "pyquest-vendor-p0.26.4-cm5.65.16-v1";
 // Der Server schickt "Vary: User-Agent". Ohne ignoreVary passt kein Eintrag, den addAll() ohne diese
@@ -35,6 +35,7 @@ const CORE = [
   "/app-icons/icon-512.png",
   "/src/css/design.css",
   "/src/css/app.css",
+  "/src/css/pictures.css",
   "/src/js/app.js",
   "/src/js/theme-init.js",
   "/src/js/parents.js",
@@ -68,6 +69,32 @@ const CORE = [
   "/src/js/workshop.js",
   "/src/js/icons.js",
   "/src/js/fixes.js",
+  "/src/js/picture.js",
+  "/src/js/scene.js",
+  "/src/pictures/index.js",
+  "/src/pictures/namen.js",
+  "/src/pictures/satz.js",
+  "/src/pictures/variable.js",
+  "/src/pictures/platzhalter.js",
+  "/src/pictures/vergleich.js",
+  "/src/pictures/wenn-dann.js",
+  "/src/pictures/for-schleife.js",
+  "/src/pictures/while-schleife.js",
+  "/src/pictures/liste.js",
+  "/src/pictures/liste-aendern.js",
+  "/src/pictures/for-liste.js",
+  "/src/pictures/bauplan.js",
+  "/src/pictures/funktion.js",
+  "/src/pictures/woerterbuch.js",
+  "/src/pictures/quizkarte.js",
+  "/src/pictures/verschiebung.js",
+  "/src/pictures/bildpunkte.js",
+  "/src/pictures/messwerte.js",
+  "/src/scenes/index.js",
+  "/src/scenes/funkraum.js",
+  "/src/scenes/hangar.js",
+  "/src/scenes/labor.js",
+  "/src/scenes/zentrale.js",
   "/src/py/pqrt.py",
   "/src/i18n/de.js",
   "/src/i18n/en.js",

@@ -7,7 +7,7 @@
   "scripts": {
     "start": "python3 serve.py",
     "test": "npm run test:unit && npm run test:content && npm run i18n:check && node tools/sw-version.mjs --check",
-    "test:unit": "node --import ./tests/lib/register.mjs --test tests/unit.test.mjs",
+    "test:unit": "node --import ./tests/lib/register.mjs --test tests/unit.test.mjs tests/pictures.test.mjs",
     "test:content": "node tests/content.test.mjs",
     "test:browser": "python3 tests/e2e_browser.py",
     "i18n:check": "node tools/check-i18n.mjs",

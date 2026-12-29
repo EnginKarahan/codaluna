@@ -640,6 +640,7 @@
 .boot.hide { opacity: 0; pointer-events: none; }
 .boot .box { text-align: center; color: var(--text-muted); }
 .boot .box .big { font-weight: 750; font-size: 20px; color: var(--text); }
+.boot .box p { max-width: 340px; margin: 0 auto 16px; padding: 0 16px; font-size: 16px; line-height: 1.5; color: var(--text); }
 .spinner {
   width: 32px; height: 32px; margin: 0 auto 14px;
   border: 2px solid var(--surface-3);
@@ -1284,8 +1285,6 @@
 .map-node.locked { cursor: not-allowed; }
 .map-node:hover .map-hex { stroke-width: 2.5; }
 .map-node:focus-visible .map-glow { fill: none; stroke: var(--accent); stroke-width: 2; }
-.map-node.flash .map-hex { animation: map-flash 1.2s ease-in-out 3; }
-@keyframes map-flash { 50% { fill: #1d4a40; } }
 .map-lumo .lumo { overflow: visible; }
 .map-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 6px; margin-top: 12px; }
 .map-item {
@@ -1314,6 +1313,9 @@
 /* Bereich wieder online */
 .region-modal { max-width: 500px; }
 .region-lumo { display: flex; margin-bottom: 6px; }
+.region-modal .scene { margin: 0 0 16px; }
+.region-note { display: flex; align-items: center; gap: 8px; font-weight: 600; }
+.region-note .icon { flex: none; color: var(--accent-ink); }
 
 /* =========================================================================
    Spielend lernen · Paket 4: Eisfeld (Drohnen-Einsätze), Nebenmissionen
