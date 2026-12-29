@@ -79,6 +79,16 @@ const ERROR_CASES = [
   ["print(Hallo)\n", "errx.needQuotes"],
   ["while punkte < 10:\n    pass\n", "errx.nameUnknown"],
   ["print(1 / 0)\n", "err.ZeroDivisionError.hint"],
+  ["[1].append()\n", "errx.missingArgs"],
+  ["[1].append(2, 3)\n", "errx.tooManyArgs"],
+  ["[1].pop(1, 2)\n", "errx.tooManyArgs"],
+  ["print(max())\n", "errx.missingArgs"],
+  ['["Pizza"].remove("pizza")\n', "errx.notInList"],
+  ['["Pizza"].index("Eis")\n', "errx.notInList"],
+  ["[].pop()\n", "errx.emptyList"],
+  ["print(max([]))\n", "errx.emptyList"],
+  ["import random\nrandom.choice([])\n", "errx.emptyList"],
+  ["import random\nrandom.randint(6, 1)\n", "errx.emptyRange"],
 ];
 
 test("Fehlererklärungen passen zu echten Python-Fehlern (Pyodide)", () => {
@@ -173,6 +183,39 @@ const FIX_CASES = [
   ['name = "Ada"\nname.append("x")\n', "errx.strAppend", null],
   ["for i in range(2.5):\n    pass\n", "errx.floatAsInt", null],
   ["def f():\n\tif True:\n        pass\n", "err.TabError.hint", "def f():\n    if True:\n        pass\n"],
+  // Tippfehler im Befehlswort
+  ["x = 3\nwhlie x > 0:\n    x -= 1\n", "errx.didYouMean", "while x > 0:"],
+  ["fro i in range(3):\n    print(i)\n", "errx.didYouMean", "for i in range(3):"],
+  ["for i ni range(3):\n    print(i)\n", "errx.didYouMean", "for i in range(3):"],
+  ["fi 3 > 2:\n    print(1)\n", "errx.didYouMean", "if 3 > 2:"],
+  ["if 3 > 4:\n    pass\nesle:\n    pass\n", "errx.didYouMean", "else:"],
+  ["if 3 > 4:\n    pass\nelsif 3 > 2:\n    pass\n", "errx.didYouMean", "elif 3 > 2:"],
+  ["dfe hallo():\n    pass\nhallo()\n", "errx.didYouMean", "def hallo():"],
+  ["def f(x):\n    retrun x\nf(1)\n", "errx.didYouMean", "    return x"],
+  ["def f(x):\n    retrun(x)\nf(1)\n", "errx.didYouMean", "    return(x)"],
+  ["improt random\n", "errx.didYouMean", "import random"],
+  ["form random import choice\n", "errx.didYouMean", "from random import choice"],
+  ["try:\n    x = 1\nexcpet:\n    x = 2\n", "errx.didYouMean", "except:"],
+  ["for i in range(3):\n    breka\n", "errx.didYouMean", "    break"],
+  // eigene Namen und echte Sätze bleiben, was sie sind
+  ["hallo = 1\nhallo welt\n", "errx.invalidAt", null],
+  // vergessener Import
+  ['pixel(1, 1, "rot")\n', "errx.forgotImport", "from station import pixel"],
+  ["move()\n", "errx.forgotImport", "from drone import *"],
+  ["print(randint(1, 6))\n", "errx.forgotImport", "from random import randint"],
+  ["import random\nprint(randint(1, 6))\n", "errx.didYouMean", "print(random.randint(1, 6))"],
+  // Mathe-Schreibweise, Kommazahlen, Doppelpunkt statt Gleichheitszeichen
+  ["print(3 x 4)\n", "errx.timesX", "print(3 * 4)"],
+  ["preis = 2\nmenge = 3\nprint(preis x menge)\n", "errx.timesX", "print(preis * menge)"],
+  ["preis = 2,05\n", "errx.decimalComma", "preis = 2.05"],
+  ["preis = 3\nif preis > 2,50:\n    pass\n", "errx.decimalComma", "if preis > 2.50:"],
+  ["preis = 2,50\nprint(preis + 1)\n", "errx.decimalComma", "preis = 2.50"],
+  ["preis = 2,50\nprint(preis * 1.5)\n", "errx.decimalComma", "preis = 2.50"],
+  ["punkte: 5\nprint(punkte)\n", "errx.colonAssign", "punkte = 5"],
+  ["x = 3\nif x > 5:\n    pass\nelse x > 2:\n    pass\n", "errx.elseCond", "elif x > 2:"],
+  // Schleife über eine Liste
+  ['songs = ["A", "B"]\nfor song in song:\n    print(song)\n', "errx.didYouMean", "for song in songs:"],
+  ['songs = ["A", "B"]\nfor s in songs:\n    print(lied)\n', "errx.nameUnknown", null],
 ];
 
 test("Typische Anfängerfehler: passende Erklärung und Korrektur, die wirklich hilft", () => {
@@ -225,9 +268,102 @@ test("Laufzeit: frischer Namensraum, exit() ist kein Fehler, Prompts getrennt vo
   assert.deepEqual(io.chunks, ["", "Hi Ada\n"]);
 });
 
+test("Laufzeit: überschriebene Module und eingebaute Funktionen stören den nächsten Lauf nicht", () => {
+  const breaks = [
+    "import random\nrandom.randint = 3\n",
+    "import random\nrandom.choice = lambda x: 1 / 0\n",
+    "import builtins\nbuiltins.len = 5\nbuiltins.print = None\n",
+    "import math\ndel math.sqrt\n",
+    "import builtins\nbuiltins.isinstance = None\nbuiltins.str = None\nx = 1 / 0\n",
+    "import json\njson.dumps = None\n",
+  ];
+  const probe = 'import random, math\nprint(len("abc"), random.randint(2, 2), random.choice([7]), math.sqrt(9))\n';
+  for (const code of breaks) {
+    runPy(code);
+    const r = runPy(probe);
+    assert.equal(r.out, "3 2 7 3.0\n", `${JSON.stringify(code)} -> ${JSON.stringify(r.error || r.out)}`);
+  }
+  // Der Fehler im selben Lauf wird trotzdem erklärt
+  assert.equal(runPy(breaks[4]).error.type, "ZeroDivisionError");
+});
+
+test("Laufzeit: Grenze für Zeilen und für Zeichen wird unterschieden, der Anfang bleibt sichtbar", () => {
+  const long = runPy('print("ab" * 5000000)\n');
+  assert.equal(long.limit, "output");
+  assert.equal(long.by, "chars");
+  assert.ok(long.out.startsWith("abab") && long.out.length <= 5000, String(long.out.length));
+  const many = runPy("while True:\n    print(1)\n");
+  assert.equal(many.by, "lines");
+});
+
+test("Analyse: stille Stolperstellen werden gemeldet, richtiger Code nicht", () => {
+  const notes = (code) => JSON.parse(rt.analyze(code, null)).notes.map((n) => [n.key, n.line, n.text]);
+  assert.deepEqual(notes("preis = 2,50\nprint(preis)\n"), [["decimalComma", 1, "2.50"]]);
+  assert.deepEqual(notes("print(2,5 * 4)\n"), [["decimalComma", 1, "2.5"]]);
+  assert.deepEqual(notes('team = ["B", "A"]\nteam.sort\nprint(team)\n'), [["noCall", 2, "team.sort"]]);
+  assert.deepEqual(notes("from drone import *\nwhile not at_goal:\n    move\n"), [["noCall", 2, "at_goal"], ["noCall", 3, "move"]]);
+  assert.deepEqual(notes("def hallo():\n    print(1)\nhallo\n"), [["noCall", 3, "hallo"]]);
+  assert.deepEqual(notes('name = input\nprint(name)\n'), [["noCall", 1, "input"]]);
+  assert.deepEqual(notes("import random\nzahl = random.randint\nprint(zahl)\n"), [["noCall", 2, "random.randint"]]);
+  const fine = [
+    "x, y = 2, 5\nprint(2, 5)\nprint(1,2,3)\n",
+    "punkt = (2,5)\npaar = 2, 5\nleer = ()\nprint(punkt, paar, leer)\n",
+    'note = 3\nif note > 2:\n    print("gut")\n',
+    "from drone import *\nwhile not at_goal():\n    move()\n",
+    "team = [3, 1]\nteam.sort()\nprint(max(team, key=abs))\n",
+    "fertig = False\nwhile not fertig:\n    fertig = True\n",
+  ];
+  for (const code of fine) assert.deepEqual(notes(code), [], code);
+});
+
 // ---------------------------------------------------------------------------
 // Fortschritt
 // ---------------------------------------------------------------------------
+function withStorage(items, fn) {
+  const before = globalThis.localStorage;
+  const map = new Map(Object.entries(items));
+  globalThis.localStorage = { getItem: (k) => map.get(k) ?? null, setItem: (k, v) => map.set(k, v), removeItem: (k) => map.delete(k) };
+  try {
+    fn(map);
+  } finally {
+    globalThis.localStorage = before;
+  }
+}
+
+test("Fortschritt: unlesbarer Stand wird aufgehoben und gemeldet, statt still zu verschwinden", () => {
+  const V1 = "pyquest.progress.v1", V2 = "pyquest.progress.v2", BROKEN = "pyquest.progress.broken";
+  withStorage({ [V2]: '{"v":2,"completed":{"s1-l1":' }, (map) => {
+    progress.load();
+    assert.equal(progress.damaged, true);
+    progress.save(); // überschreibt den kaputten Stand, die Kopie bleibt
+    assert.equal(map.get(BROKEN), '{"v":2,"completed":{"s1-l1":');
+    progress.load();
+    assert.equal(progress.damaged, false, "nur einmal melden");
+    progress.reset();
+    assert.equal(map.has(BROKEN), false, "Fortschritt löschen löscht auch die Kopie");
+  });
+  withStorage({ [V2]: "kaputt", [V1]: JSON.stringify({ completed: { "s1-l1": true } }) }, () => {
+    progress.load();
+    assert.ok(progress.isDone("s1-l1"), "der ältere Stand hilft weiter");
+    assert.equal(progress.damaged, true);
+  });
+  withStorage({}, () => assert.equal(progress.load().damaged, false));
+  progress.data = sanitize(null);
+});
+
+test("Fortschritt: ein gesenktes Wochenziel macht aus verfehlten Wochen nach dem Neuladen keine erreichten", () => {
+  const days = { "2026-10-12": 1, "2026-10-14": 1, "2026-10-19": 1, "2026-10-20": 1, "2026-10-21": 1 };
+  withStorage({ "pyquest.progress.v2": JSON.stringify({ v: 2, days, weekGoal: 2, weeks: { "2026-10-19": "2026-10-21" } }) }, () => {
+    progress.load();
+    assert.deepEqual(Object.keys(progress.data.weeks), ["2026-10-19"]);
+  });
+  // Ältere Stände ohne weeks bekommen ihre Wochen weiterhin nachgetragen
+  withStorage({ "pyquest.progress.v2": JSON.stringify({ v: 2, days, weekGoal: 3 }) }, () => {
+    assert.deepEqual(Object.keys(progress.load().data.weeks), ["2026-10-19"]);
+  });
+  progress.data = sanitize(null);
+});
+
 test("Fortschritt: alte Version 1 wird übernommen, kaputte Daten werden repariert", () => {
   const v1 = { xp: 70, completed: { "s1-l1": true, "s1-l2": true }, code: { "s1-l1": "print(1)" }, streak: 3, lastActive: "2026-07-20" };
   const d = sanitize(v1);

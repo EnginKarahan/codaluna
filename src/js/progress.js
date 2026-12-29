@@ -9,6 +9,7 @@
 
 const KEY = "pyquest.progress.v2";
 const LEGACY_KEY = "pyquest.progress.v1";
+const BROKEN_KEY = "pyquest.progress.broken"; // unlesbarer Stand, damit ihn das nächste Speichern nicht vernichtet
 
 export function localDay(date = new Date()) {
   const y = date.getFullYear();
@@ -69,7 +70,9 @@ const defaults = () => ({
 const isObj = (x) => x && typeof x === "object" && !Array.isArray(x);
 
 // Unbekannte oder kaputte Daten in eine gültige Form bringen (Import, alte Versionen).
-export function sanitize(raw) {
+// fill: false lässt die erreichten Wochenziele, wie sie sind. Sonst zählten nach dem Senken des
+// Wochenziels bei jedem Laden auch alte Wochen, in denen das höhere Ziel verfehlt wurde.
+export function sanitize(raw, { fill = true } = {}) {
   const base = defaults();
   if (!isObj(raw)) return base;
   const map = (obj, keep) => {
@@ -105,7 +108,7 @@ export function sanitize(raw) {
   }
   base.glitches = map(raw.glitches, (v) => v === 1 || v === true);
   for (const k of Object.keys(base.glitches)) base.glitches[k] = 1;
-  fillWeeks(base);
+  if (fill) fillWeeks(base);
   if (isObj(raw.stats)) {
     for (const k of Object.keys(base.stats)) {
       const v = raw.stats[k];
@@ -124,21 +127,39 @@ export function readBackup(text) {
   return sanitize(parsed);
 }
 
+// Wer den Fortschritt löscht, löscht auch den aufgehobenen unlesbaren Stand
+function forgetBroken() {
+  try {
+    localStorage.removeItem(BROKEN_KEY);
+  } catch (_) {}
+}
+
 export const progress = {
   data: defaults(),
   onSave: null, // optionaler Hook (z. B. Cloud-Sync), wird nach jedem save() aufgerufen
   onSaveState: null, // optionaler Hook (ok): hat der Browser den Stand wirklich gespeichert?
+  damaged: false, // beim Laden lag ein Stand vor, der sich nicht lesen ließ
 
   load() {
+    this.damaged = false;
     let raw = null;
-    try {
-      raw = localStorage.getItem(KEY) || localStorage.getItem(LEGACY_KEY);
-    } catch (_) {}
-    try {
-      this.data = sanitize(raw ? JSON.parse(raw) : null);
-    } catch (_) {
-      this.data = defaults();
+    for (const key of [KEY, LEGACY_KEY]) {
+      let text = null;
+      try {
+        text = localStorage.getItem(key);
+      } catch (_) {}
+      if (!text) continue;
+      try {
+        raw = JSON.parse(text);
+      } catch (_) {}
+      if (isObj(raw)) break;
+      raw = null;
+      this.damaged = true;
+      try {
+        localStorage.setItem(BROKEN_KEY, text);
+      } catch (_) {}
     }
+    this.data = sanitize(raw, { fill: !(raw && isObj(raw.weeks)) }); // ältere Stände kennen noch keine Wochenziele
     return this;
   },
 
@@ -277,11 +298,13 @@ export const progress = {
     const owner = this.data.owner;
     this.data = defaults();
     this.data.owner = owner;
+    forgetBroken();
     this.save();
   },
   // Lokalen Stand komplett verwerfen (z. B. beim Abmelden): kein Sync-Push.
   wipe() {
     this.data = defaults();
+    forgetBroken();
     this.save({ silent: true });
   },
 };

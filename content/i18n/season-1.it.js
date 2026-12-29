@@ -168,7 +168,8 @@ possono iniziare con una cifra.</p>`,
 <code>*</code> al posto di «×» e <code>/</code> al posto di «÷».</p>
 
 <p><b>Importante:</b> i numeri li scrivi senza virgolette. Altrimenti Python li tratta come testo
-e non fa il calcolo (<code>"5" + "3"</code> darebbe <code>"53"</code> invece di <code>8</code>!).</p>
+e non fa il calcolo (<code>"5" + "3"</code> darebbe <code>"53"</code> invece di <code>8</code>!).
+I numeri decimali si scrivono con il punto: <code>2.5</code>.</p>
 
 <pre><code>ore = 3
 per_ora = 12
@@ -410,6 +411,7 @@ Attenzione: <code>==</code> chiede «è uguale?», un <code>=</code> da solo inv
         "Ti servono almeno tre confronti, per esempio con <code>&gt;</code>, <code>&lt;</code> e <code>==</code>.",
       printResults: "Stampa ogni risultato con <code>print(…)</code>.",
       needFalse: "Almeno un confronto deve dare <code>False</code>, per esempio <code>print(5 == 6)</code>.",
+      sameCompare: "È sempre lo stesso confronto. Provane di <b>diversi</b>, per esempio uno con <code>&gt;</code> e uno con <code>==</code>.",
     },
     expert: {
       html: `
@@ -531,6 +533,7 @@ dentro <code>print</code> puoi mescolare testo e numeri.</p>`,
       print("Hai tirato:", numero)
     `,
     feedback: {
+      exact16: "Un dado va da 1 a 6, e ognuno di questi numeri deve poter uscire. Controlla i due numeri tra parentesi: <code>random.randint(1, 6)</code>.",
       useRandint: "Usa <code>random.randint(1, 6)</code> per avere un numero a caso.",
       range16: "Il numero del dado deve essere tra 1 e 6 e stare alla fine dell'output.",
       notRandom: "Il numero è sempre lo stesso. Stampa il risultato di <code>random.randint(1, 6)</code>.",
@@ -727,6 +730,7 @@ gira <i>all'infinito</i>. Niente panico: Codaluna se ne accorge e ferma il progr
     `,
     feedback: {
       countdown: "L'output deve contare alla rovescia da 10 a 1 – un numero per riga.",
+      untilOne: "Il tuo conto alla rovescia arriva a 0, ma deve fermarsi a 1. Quale condizione è ancora vera con 1 ma non più con 0?",
       finalLine:
         "Dopo il ciclo stampa ancora «Decollo! 🚀» – <b>non</b> indentato, così compare una volta sola.",
     },
@@ -1046,6 +1050,7 @@ all'esterno «Giro a destra».</p>`,
       twoCalls: 'Chiama la funzione due volte, ognuna su una riga a parte: <code>saluta("Mia")</code>.',
       useName:
         'La tua funzione deve stampare il nome che riceve. Sostituisci <code>pass</code> con un <code>print</code> con <code>nome</code>, per esempio <code>print(f"Ciao {nome}!")</code>.',
+      returnNotPrint: "La tua funzione prepara il saluto, ma lo restituisce con <code>return</code>. Qui deve <b>stamparlo</b> lei stessa: usa <code>print(…)</code> al posto di <code>return</code>. A che cosa serve <code>return</code> lo scopri nella prossima lezione.",
       differentNames: "Usa due nomi <b>diversi</b>.",
     },
     expert: {
@@ -1495,13 +1500,19 @@ pixel(7, 4, "oro")</code></pre>
       for y in range(10, 15):
           pixel(7, y, "marrone")
           pixel(8, y, "marrone")
-      # Chioma
-      for y in range(3, 10):
-          for x in range(4, 12):
-              pixel(x, y, "verde")
+      # Chioma: ogni ciclo disegna linee orizzontali
+      for x in range(6, 10):
+          pixel(x, 4, "verde")
+      for x in range(5, 11):
+          pixel(x, 5, "verde")
+          pixel(x, 6, "verde")
+      for x in range(4, 12):
+          pixel(x, 7, "verde")
+          pixel(x, 8, "verde")
+          pixel(x, 9, "verde")
       # Mele
-      pixel(6, 5, "rosso")
-      pixel(9, 7, "rosso")
+      pixel(6, 6, "rosso")
+      pixel(9, 8, "rosso")
     `,
     feedback: {
       usePixel:
@@ -1601,6 +1612,7 @@ ciclo in quanti giorni ha fatto <b>più di 22 gradi</b>.</p>`,
       `,
       feedback: {
         useRound: "Arrotonda con <code>round(…, 1)</code>.",
+        rounded: "Stampa anche la media arrotondata. Con una cifra decimale sono 23.3 gradi.",
         countLoop: "Conta con un ciclo <code>for</code> e un <code>if</code> quanti valori sono sopra 22.",
         count4: "I giorni sopra i 22 gradi sono stati 4 (25, 28, 23 e 24).",
       },

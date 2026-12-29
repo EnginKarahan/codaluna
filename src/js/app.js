@@ -20,13 +20,13 @@ import { encodeCode, decodeCode, shareToken, shareUrl, MAX_TOKEN, MAX_CODE } fro
 import { showWorkshop, applyLook, unlocksAt } from "/src/js/workshop.js";
 import { showMap, showRegionOnline } from "/src/js/view-map.js";
 import { localDay } from "/src/js/progress.js";
-import { t, applyStatic, initLocale, setLocale, getLocale, LANGS } from "/src/js/i18n.js";
-import { confirmDialog, toast, isModalOpen, openModal } from "/src/js/ui.js";
-import { renderLessonPane } from "/src/js/view-lesson.js";
+import { t, tDevice, applyStatic, initLocale, setLocale, getLocale, LANGS } from "/src/js/i18n.js";
+import { confirmDialog, toast, isModalOpen, openModal, noticeBar } from "/src/js/ui.js";
+import { renderLessonPane, scrollBehavior } from "/src/js/view-lesson.js";
 import { renderSidebar } from "/src/js/view-sidebar.js";
 import { showProgress } from "/src/js/view-progress.js";
 import { initOnboarding, startTour } from "/src/js/onboarding.js";
-import { initOffline } from "/src/js/offline.js";
+import { initOffline, keepStorage, wantsIosHint } from "/src/js/offline.js";
 import {
   initAuth,
   authEnabled,
@@ -44,11 +44,16 @@ import { initTelemetry, track, report, logError } from "/src/js/telemetry.js";
 const course = createCourse(courseData, overlays);
 const $ = (sel) => document.querySelector(sel);
 hydrateIcons(document); // Icon-Platzhalter in index.html
-const isMobile = () => window.matchMedia("(max-width: 960px)").matches;
+// Dieselben Umbrüche wie in app.css: ab hier Aufgabe | Code als Reiter bzw. der Lernpfad als Schublade
+const mobileQuery = window.matchMedia("(max-width: 960px)");
+const drawerQuery = window.matchMedia("(max-width: 1200px)");
+const isMobile = () => mobileQuery.matches;
+const hasDrawer = () => drawerQuery.matches;
 
 const el = {
   sidebar: $("#sidebar"),
   lessonPane: $("#lesson-pane"),
+  editorCol: $("#editor-col"),
   editorHost: $("#editor-host"),
   out: $("#console-out"),
   inputRow: $("#console-input"),
@@ -83,6 +88,7 @@ const el = {
   langBtn: $("#lang-btn"),
   langMenu: $("#lang-menu"),
   importFile: $("#import-file"),
+  skipLink: $("#skip-link"),
 };
 
 const runner = new PyRunner();
@@ -186,7 +192,7 @@ function drawLesson() {
       hintsShown[currentId] = (hintsShown[currentId] || 0) + 1;
       drawLesson();
       const hints = el.lessonPane.querySelectorAll(".hint");
-      if (hints.length) hints[hints.length - 1].scrollIntoView({ block: "nearest", behavior: "smooth" });
+      if (hints.length) hints[hints.length - 1].scrollIntoView({ block: "nearest", behavior: scrollBehavior() });
     },
     onExpertToggle: (open) => {
       expertOpen = open;
@@ -447,13 +453,15 @@ function showResult(r, { id, lesson, code, expertWasOpen, snippet = false }) {
   const levelBefore = course.stats(progress).level;
   const secrets = awardDiscoveries({ result: r, code, sandbox: isSandbox() && !snippet, progress }, SECRETS);
 
+  if (!snippet && !r.crashed && r.reason !== "switch") showNotes(r, code);
   if (r.stopped || r.limit) {
     if (r.reason === "timeout") report("run", "timeout", "Zeitlimit erreicht", { code });
     else if (r.reason === "output" || r.limit) report("run", "output", "Ausgabegrenze erreicht", { code });
     if (r.reason === "timeout") {
       term.append(resultCard("warn", "clock", t("run.timeoutTitle"), t("run.timeout"), [], "curious"));
     } else if (r.reason === "output" || r.limit) {
-      term.append(resultCard("warn", "waves", t("run.outputTitle"), t("run.output"), [], "curious"));
+      const text = t(r.by === "chars" ? "run.outputChars" : "run.output");
+      term.append(resultCard("warn", "waves", t("run.outputTitle"), text, [], "curious"));
     } else if (r.reason !== "switch") {
       term.write("\n" + t("console.stopped") + "\n", "info");
     }
@@ -554,7 +562,13 @@ function showResult(r, { id, lesson, code, expertWasOpen, snippet = false }) {
     reportCheck(id, bonus, text, code, true);
     term.append(resultCard("hint", "spark", t("check.bonusAlmost"), text, [], "curious"));
   }
-  if (firstTime) track("Lesson Done", { lesson: id, lang: getLocale() });
+  if (firstTime) {
+    track("Lesson Done", { lesson: id, lang: getLocale() });
+    keepStorage(); // ab jetzt gibt es etwas zu verlieren
+    if (wantsIosHint()) {
+      term.append(resultCard("pause", "download", t("ios.title"), t("ios.text"), [{ label: t("backup.export"), onClick: exportProgress }]));
+    }
+  }
   if (firstBonus) track("Bonus Done", { lesson: id, lang: getLocale() });
   if (main.passed && firstTime && !session.hinted && Date.now() - session.start >= PAUSE_AFTER) {
     session.hinted = true;
@@ -580,6 +594,17 @@ function showResult(r, { id, lesson, code, expertWasOpen, snippet = false }) {
   const level = course.stats(progress).level;
   celebrate(levelBefore, { secrets, origin, gained, quiet: chapterDone });
   if (chapterDone) setTimeout(() => regionOnline(entry, level > levelBefore ? level : 0), 1100);
+}
+
+// Stille Stolperstellen aus der Analyse (pqrt.py, _find_notes): Python meldet dort nichts, das
+// Programm tut aber etwas anderes als gemeint. Steht vor dem Ergebnis, weil es oft den Grund nennt.
+function showNotes(r, code) {
+  const explained = r.error ? explainError(r.error, code).key : null;
+  const notes = ((r.analysis && r.analysis.notes) || []).filter((n) => "errx." + n.key !== explained);
+  if (!notes.length) return;
+  const asCode = (s) => `<code>${escapeHtml(s)}</code>`;
+  const lines = notes.map((n) => `<p>${t("note." + n.key, { n: n.line, text: asCode(n.text), call: asCode(n.text + "()") })}</p>`);
+  term.append(resultCard("hint", "bulb", t("note.title"), lines.join(""), [], "curious"));
 }
 
 // newLevel: gerade erreichtes Level, 0 = keines
@@ -760,7 +785,7 @@ function showShareLink(url) {
     html: `
       <h2>${t("share.title")}</h2>
       <p>${t("share.manual")}</p>
-      <input class="share-link" type="text" readonly value="${escapeHtml(url)}" data-autofocus />
+      <input class="share-link" type="text" readonly value="${escapeHtml(url)}" aria-label="${t("share.title")}" data-autofocus />
       <p class="share-note">${t("share.note")}</p>
       <div class="modal-actions"><button type="button" class="btn" data-close>${t("dlg.close")}</button></div>`,
   });
@@ -784,7 +809,7 @@ async function openShared() {
   selectLesson(SANDBOX_ID, { tab: "code" });
   const cur = editor.getValue().trim();
   if (cur && cur !== starterFor(SANDBOX_ID).trim() && cur !== code.trim()) {
-    const ok = await confirmDialog({ title: t("share.loadTitle"), text: t("share.loadText"), ok: t("share.loadOk") });
+    const ok = await confirmDialog({ title: t("share.loadTitle"), text: tDevice("share.loadText"), ok: t("share.loadOk") });
     if (!ok) return;
   }
   editor.setValue(code);
@@ -962,7 +987,7 @@ async function resetCode() {
   if (editor.getValue().trim() !== starter.trim()) {
     const ok = await confirmDialog({
       title: t("reset.title"),
-      text: t("reset.text"),
+      text: tDevice("reset.text"),
       ok: t("reset.ok"),
       danger: true,
     });
@@ -1031,16 +1056,50 @@ function showSaveState(ok) {
     return;
   }
   if (saveWarning) return;
-  saveWarning = document.createElement("div");
-  saveWarning.className = "save-warning";
-  saveWarning.setAttribute("role", "alert");
-  saveWarning.innerHTML =
-    `<span class="sw-ico" aria-hidden="true">${icon("alert")}</span><span class="sw-text">${t("save.failed")}</span>` +
-    `<button type="button" class="btn btn-ghost" data-export>${t("backup.export")}</button>` +
-    `<button type="button" class="btn btn-ghost" data-close>${t("dlg.close")}</button>`;
-  saveWarning.querySelector("[data-export]").onclick = exportProgress;
-  saveWarning.querySelector("[data-close]").onclick = () => saveWarning.remove();
-  document.querySelector(".header").after(saveWarning);
+  saveWarning = noticeBar({
+    className: "save-warning",
+    glyph: "alert",
+    role: "alert",
+    text: t("save.failed"),
+    buttons: [{ label: t("backup.export"), onClick: exportProgress }],
+  });
+}
+
+// Der gespeicherte Stand war beim Start nicht lesbar (progress.js hebt ihn auf)
+function showDamaged() {
+  const bar = noticeBar({
+    className: "save-warning",
+    glyph: "alert",
+    role: "alert",
+    text: t("save.damaged"),
+    buttons: [{
+      label: t("backup.import"),
+      onClick: () => {
+        bar.remove();
+        el.importFile.click();
+      },
+    }],
+  });
+}
+
+// Eine neue Fassung ist da, diese Seite läuft noch mit der alten. Nie von selbst neu laden:
+// Das könnte mitten in ein laufendes Programm oder eine Eingabe fallen.
+let updateBar = null;
+function showUpdate() {
+  if (updateBar) return;
+  updateBar = noticeBar({
+    className: "update-notice",
+    glyph: "sparks",
+    text: t("update.text"),
+    buttons: [{
+      label: t("update.reload"),
+      primary: true,
+      onClick: () => {
+        flushCode();
+        location.reload();
+      },
+    }],
+  });
 }
 
 async function resetProgress() {
@@ -1192,20 +1251,45 @@ function setTab(tab) {
     const on = b.dataset.tab === tab;
     b.classList.toggle("active", on);
     b.setAttribute("aria-selected", String(on));
+    b.tabIndex = on ? 0 : -1; // dazwischen wechseln die Pfeiltasten
   });
   if (code && editor) setTimeout(() => editor.refresh(), 0);
 }
 
+// Reiter gibt es nur auf schmalen Geräten. Nur dort sind Aufgabe und Code auch Reiter-Inhalte.
+function syncPanels() {
+  for (const [panel, tab] of [[el.lessonPane, "task"], [el.editorCol, "code"]]) {
+    if (isMobile()) {
+      panel.setAttribute("role", "tabpanel");
+      panel.setAttribute("aria-labelledby", "tab-" + tab);
+    } else {
+      panel.removeAttribute("role");
+      panel.removeAttribute("aria-labelledby");
+    }
+  }
+}
+
+// Schublade offen: Was sie verdeckt, ist auch mit der Tastatur nicht erreichbar. Geschlossen gilt das für sie selbst.
+function syncDrawer() {
+  const open = el.sidebar.classList.contains("open");
+  el.sidebar.inert = hasDrawer() && !open;
+  el.workspace.inert = open;
+}
+
 function openDrawer() {
   el.sidebar.classList.add("open");
+  syncDrawer();
   el.menuBtn.setAttribute("aria-expanded", "true");
   const active = el.sidebar.querySelector(".lesson-item.active") || el.sidebar.querySelector(".lesson-item");
   if (active) active.focus({ preventScroll: false });
 }
 function closeDrawer() {
   if (!el.sidebar.classList.contains("open")) return;
+  const focused = document.activeElement;
   el.sidebar.classList.remove("open");
   el.menuBtn.setAttribute("aria-expanded", "false");
+  syncDrawer();
+  if (focused === document.body || el.sidebar.contains(focused)) el.menuBtn.focus({ preventScroll: true });
 }
 
 function buildLangMenu() {
@@ -1302,12 +1386,36 @@ function wireEvents() {
       el.langBtn.focus();
     }
   });
+  // Mit Tab weitergegangen: Menü schließen. Ohne neues Ziel (Klick, Fenster gewechselt) regelt es der Klick.
+  el.langMenu.parentElement.addEventListener("focusout", (e) => {
+    if (e.relatedTarget && !e.currentTarget.contains(e.relatedTarget)) closeLangMenu();
+  });
   document.addEventListener("click", (e) => {
     if (!el.langMenu.hidden && !el.langMenu.contains(e.target) && !el.langBtn.contains(e.target)) closeLangMenu();
   });
   el.mtabs.querySelectorAll(".mtab").forEach((b) => {
     b.onclick = () => setTab(b.dataset.tab);
   });
+  el.mtabs.addEventListener("keydown", (e) => {
+    const step = { ArrowLeft: -1, ArrowRight: 1 }[e.key];
+    if (!step) return;
+    e.preventDefault();
+    const tabs = [...el.mtabs.querySelectorAll(".mtab")];
+    const next = tabs[(tabs.indexOf(document.activeElement) + step + tabs.length) % tabs.length];
+    setTab(next.dataset.tab);
+    next.focus();
+  });
+  mobileQuery.addEventListener("change", syncPanels);
+  drawerQuery.addEventListener("change", () => {
+    closeDrawer();
+    syncDrawer();
+  });
+  // Ohne echten Sprung: Ein geänderter Anker in der Adresse würde als geteilter Link gelesen
+  el.skipLink.onclick = (e) => {
+    e.preventDefault();
+    if (el.lessonPane.getClientRects().length) el.lessonPane.focus();
+    else editor.focus();
+  };
   document.addEventListener("keydown", (e) => {
     if (e.defaultPrevented) return;
     if ((e.ctrlKey || e.metaKey) && e.key === "Enter") {
@@ -1361,7 +1469,7 @@ function redrawProgress() {
 function startOnboarding() {
   if (onboardingStarted) return;
   onboardingStarted = true;
-  initOnboarding({ el, setTab, isMobile, t, openDrawer, closeDrawer });
+  initOnboarding({ el, setTab, hasDrawer, t, closeDrawer });
 }
 
 function boot() {
@@ -1373,7 +1481,10 @@ function boot() {
   applyStatic();
   document.title = t("app.title");
   wireEvents();
-  el.helpBtn.onclick = () => startTour({ el, setTab, isMobile, t, openDrawer, closeDrawer });
+  syncPanels();
+  syncDrawer();
+  if (progress.damaged) showDamaged();
+  el.helpBtn.onclick = () => startTour({ el, setTab, hasDrawer, t, closeDrawer });
 
   showSoundState(soundOn());
   onSoundChange(showSoundState);
@@ -1384,9 +1495,9 @@ function boot() {
 
   runner.onStatus(onRunnerStatus);
   runner.init().catch(() => {});
-  if (!runner.shared) term.append(resultCard("warn", "ℹ️", t("run.limitedTitle"), t("run.limited")));
+  if (!runner.shared) term.append(resultCard("warn", "info", t("run.limitedTitle"), t("run.limited")));
 
-  initOffline(el);
+  initOffline(el, { onUpdate: showUpdate });
   initAuth({ onAuthChange, showBanner });
   openShared();
   track("pageview");

@@ -42,8 +42,18 @@ const dicts = (t, min = 1) =>
   Array.isArray(t.value)
     ? t.value.filter((x) => x && typeof x === "object" && !Array.isArray(x) && Object.keys(x).length >= min)
     : [];
+// Prüfläufe mit Wörtern und mit Zahlen als Antwort: Wer eine Antwort mit int(…) umwandelt, darf an den
+// Wörtern scheitern. Mindestens ein Lauf muss klappen, und jeder geglückte zeigt seine Antworten.
+const anyRun = (r) => (r.tests.some((t) => t.ok) ? [true] : R.tests(r));
+const echoes = (r, answers) => answers.every((words, i) => !T(r, i).ok || words.every((w) => T(r, i).out.includes(w)));
 const increasing = (a) => a.length >= 2 && a.every((x, i) => i === 0 || x > a[i - 1]);
 const decreasing = (a) => a.length >= 2 && a.every((x, i) => i === 0 || x < a[i - 1]);
+// Wächst oder schrumpft das Muster über drei Zeilen? Eine Überschrift davor stört nicht, und bei einer
+// rechtsbündigen Treppe zählen die Leerzeichen davor nicht mit.
+const grows = (ls) =>
+  [ls.map(width), ls.map((l) => width(l.trim()))].some((w) =>
+    w.some((_, i) => i >= 2 && (increasing(w.slice(i - 2, i + 1)) || decreasing(w.slice(i - 2, i + 1))))
+  );
 // Vergleicht eine Prüfung Variablen aus einem Prüflauf mit der Ausgabe, dann mit der Ausgabe
 // desselben Laufs (T(r).lines, nicht r.lines): Mit input() unterscheiden sich die Läufe.
 // Text ohne die Zahlen darin: „Runde 3“ und „Runde 4“ gelten als dieselbe Zeile
@@ -70,12 +80,23 @@ const firstNumbers = (ls) =>
     const n = numbers(l);
     return n.length ? n[0] : null;
   });
-// Stehen die Einträge der Liste in der Ausgabe in sortierter Reihenfolge?
+// Stehen die Einträge der Liste in der Ausgabe in sortierter Reihenfolge? Sucht jeden Eintrag erst hinter
+// dem vorigen, damit doppelte Namen und eine Ausgabe vor dem Sortieren nicht stören.
 const printedSorted = (list, out) => {
-  const pos = list.map(String).sort().map((x) => out.indexOf(x));
-  return pos.every((p, i) => p >= 0 && (i === 0 || p > pos[i - 1]));
+  let from = 0;
+  return list.map(String).sort().every((x) => {
+    const at = out.indexOf(x, from);
+    from = at + x.length;
+    return at >= 0;
+  });
 };
-const frameLines = (ls) => ls.filter((l) => /^(\S)\1{9,}$/.test(l.trim())).length;
+// Zierlinie: mindestens 10 Zeichen, entweder ein Muster, das sich wiederholt („=-=-“, 🚀🚀), oder ohne Buchstaben („+---+“)
+const isFrame = (line) => {
+  const c = [...line.trim()];
+  const repeats = [1, 2, 3, 4].some((n) => c.every((x, i) => x === c[i % n]));
+  return c.length >= 10 && (repeats || !/[\p{L}\p{N}]/u.test(line));
+};
+const frameLines = (ls) => ls.filter(isFrame).length;
 const sameNumbers = (a, b) => Array.isArray(a) && a.length === b.length && a.every((x, i) => typeof x === "number" && Math.abs(x - b[i]) < 1e-9);
 
 const course = {
@@ -182,7 +203,7 @@ würde dagegen einfach das Wort ausgeben.</p>
           `,
           xp: 20,
           check: (r) =>
-            need(R.print(r), [r.ast.printArgs.includes("Name"), "printName"], [numbers(r.out).length > 0, "needNumber"]),
+            need(R.print(r), [r.ast.printArgs.includes("Name"), "printName"], [numbers(r.out).length > 0 && !Object.values(r.ast.strAssigns).some((v) => /^\s*-?\d+([.,]\d+)?\s*$/.test(v)), "needNumber"]),
           feedback: {
             printName:
               "Gib die <b>Variable</b> aus: Ihr Name kommt <b>ohne</b> Anführungszeichen in die Klammern, also <code>print(lieblingszahl)</code>.",
@@ -229,7 +250,8 @@ aber nicht mit einer Ziffer beginnen.</p>`,
 <code>*</code> statt „×“ und <code>/</code> statt „÷“.</p>
 
 <p><b>Wichtig:</b> Zahlen schreibst du ohne Anführungszeichen. Sonst behandelt Python sie als
-Text und rechnet nicht (<code>"5" + "3"</code> ergäbe <code>"53"</code> statt <code>8</code>!).</p>
+Text und rechnet nicht (<code>"5" + "3"</code> ergäbe <code>"53"</code> statt <code>8</code>!).
+Kommazahlen schreibst du mit Punkt: <code>2.5</code>.</p>
 
 <pre><code>stunden = 3
 pro_stunde = 12
@@ -326,7 +348,7 @@ Geschichten oder Steckbriefe.</p>`,
             need(
               R.print(r),
               R.fstring(r),
-              [r.ast.fstringFields >= 2, "twoFields"],
+              [r.ast.fstringExprs.length >= 2, "twoFields"], // auch auf zwei f-Strings verteilt
               [Object.values(r.ast.strAssigns).filter((v) => v && r.out.includes(v)).length >= 2, "valuesInOutput"]
             ),
           feedback: {
@@ -400,9 +422,9 @@ Antworten mit einem <b>f-String</b> zu einem Satz zusammen – das liest sich sc
               stadt = input("Wo wohnst du? ")
               print(f"{name} aus {stadt} – cool!")
             `,
-            tests: [{ inputs: ["Ada", "Köln"] }],
+            tests: [{ inputs: ["Ada", "Köln"] }, { inputs: ["17", "23"] }],
             check: (r) =>
-              need(R.input(r, 2), R.fstring(r), R.tests(r), [T(r).out.includes("Ada") && T(r).out.includes("Köln"), "bothInSentence"]),
+              need(R.input(r, 2), R.fstring(r), anyRun(r), [echoes(r, [["Ada", "Köln"], ["17", "23"]]), "bothInSentence"]),
             feedback: { bothInSentence: "Beide Antworten sollen in deinem Satz vorkommen." },
           },
         },
@@ -442,13 +464,16 @@ print(f"Name: {name}")</code></pre>
             print(f"Tier:  {tier}")
           `,
           xp: 50,
-          tests: [{ inputs: ["Ada", "Schach", "Igel"], fill: "Musik" }],
+          tests: [
+            { inputs: ["Ada", "Schach", "Igel"], fill: "Musik" },
+            { inputs: ["17", "23", "42"], fill: "7" },
+          ],
           check: (r) =>
             need(
               R.input(r, 3),
               R.fstring(r),
-              R.tests(r),
-              [["Ada", "Schach", "Igel"].every((x) => T(r).out.includes(x)), "allAnswers"]
+              anyRun(r),
+              [echoes(r, [["Ada", "Schach", "Igel"], ["17", "23", "42"]]), "allAnswers"]
             ),
           feedback: {
             allAnswers: "Im Steckbrief sollen <b>alle</b> Antworten erscheinen. Gib jede Variable mit einem f-String aus.",
@@ -469,8 +494,11 @@ erzeugt eine Linie aus 20 Gleichheitszeichen.</p>
               print(f"  Hobby: {hobby} · Tier: {tier}")
               print("=" * 24)
             `,
-            tests: [{ inputs: ["Ada", "Schach", "Igel"], fill: "Musik" }],
-            check: (r) => need(R.tests(r), [frameLines(T(r).lines) >= 2, "frame"]),
+            tests: [
+              { inputs: ["Ada", "Schach", "Igel"], fill: "Musik" },
+              { inputs: ["17", "23", "42"], fill: "7" },
+            ],
+            check: (r) => need(anyRun(r), [T(r).ok && r.tests.every((t) => !t.ok || frameLines(t.lines) >= 2), "frame"]),
             feedback: { frame: 'Gib über und unter dem Steckbrief eine Linie aus, zum Beispiel <code>print("=" * 20)</code>.' },
           },
         },
@@ -523,9 +551,12 @@ Achtung: <code>==</code> fragt „ist gleich?“, ein einzelnes <code>=</code> w
             need(
               [r.ast.compares >= 3, "threeCompares"],
               [(r.out.match(/\b(True|False)\b/g) || []).length >= 3, "printResults"],
-              [/\bFalse\b/.test(r.out), "needFalse"]
+              [/\bFalse\b/.test(r.out), "needFalse"],
+              // Derselbe Vergleich mit neuen Werten zählt auch: Dann kommt mal True, mal False heraus
+              [r.ast.compareKinds >= 3 || /\bTrue\b/.test(r.out), "sameCompare"]
             ),
           feedback: {
+            sameCompare: "Das ist jedes Mal derselbe Vergleich. Probier <b>verschiedene</b> aus, zum Beispiel einen mit <code>&gt;</code> und einen mit <code>==</code>.",
             threeCompares: "Du brauchst mindestens drei Vergleiche, zum Beispiel mit <code>&gt;</code>, <code>&lt;</code> und <code>==</code>.",
             printResults: "Gib jedes Vergleichsergebnis mit <code>print(…)</code> aus.",
             needFalse: "Mindestens ein Vergleich soll <code>False</code> ergeben, zum Beispiel <code>print(5 == 6)</code>.",
@@ -666,17 +697,20 @@ Mit Komma kannst du in <code>print</code> Text und Zahl mischen.</p>`,
             print("Du würfelst:", zahl)
           `,
           xp: 35,
-          tests: [1, 2, 3, 4, 5, 6, 7, 8].map((seed) => ({ seed })),
+          // acht Würfe mit Zufall, dann der höchste und der niedrigste, den der Würfel hergibt
+          tests: [...[1, 2, 3, 4, 5, 6, 7, 8].map((seed) => ({ seed })), { randint: 99 }, { randint: -99 }],
           check: (r) =>
             need(
               R.importRandom(r),
-              [r.method("randint") > 0, "useRandint"],
+              [r.method("randint") + r.call("randint") > 0, "useRandint"],
               R.output(r),
               R.tests(r),
               [r.tests.every((t) => [1, 2, 3, 4, 5, 6].includes(lastNum(t.out))), "range16"],
-              [new Set(r.tests.map((t) => t.out)).size > 1, "notRandom"]
+              [new Set(r.tests.map((t) => t.out)).size > 1, "notRandom"],
+              [numbers(T(r, 8).out).includes(6) && numbers(T(r, 9).out).includes(1), "exact16"]
             ),
           feedback: {
+            exact16: "Ein Würfel zeigt 1 bis 6, und jede Zahl davon muss kommen können. Prüf die beiden Zahlen in den Klammern: <code>random.randint(1, 6)</code>.",
             useRandint: "Nutze <code>random.randint(1, 6)</code> für eine Zufallszahl.",
             range16: "Die Würfelzahl soll zwischen 1 und 6 liegen und am Ende der Ausgabe stehen.",
             notRandom: "Die Zahl ist jedes Mal gleich. Gib das Ergebnis von <code>random.randint(1, 6)</code> aus.",
@@ -697,7 +731,7 @@ Kapitel 3. <code>random.choice(preise)</code> zieht zufällig einen Eintrag dara
             tests: [1, 2, 3, 4, 5, 6, 7, 8].map((seed) => ({ seed })),
             check: (r) =>
               need(
-                [r.method("choice") > 0, "useChoice"],
+                [r.method("choice") + r.call("choice") > 0, "useChoice"],
                 [r.ast.listLens.some((n) => n >= 4), "fourPrizes"],
                 R.tests(r),
                 [new Set(r.tests.map((t) => t.out)).size > 1, "notRandom"]
@@ -767,7 +801,9 @@ die Länge in Schlägen.</p>`,
               R.forLoop(r),
               [r.call("range") > 0, "useRange"],
               [["print", "drum", "note"].some((n) => (r.ast.callsInLoop[n] || 0) > 0), "printInLoop"],
-              [r.lines.length >= 3 || r.music.length >= 3, "threeTimes"]
+              [r.lines.length >= 3 || r.music.length >= 3, "threeTimes"],
+              // range(1) mit drei Befehlen darin wiederholt nichts
+              [r.ast.loopDepth > 1 || r.ast.rangeLens.some((n) => n === null || n >= 3), "threeTimes"]
             ),
           feedback: {
             useRange: "Nutze <code>range(…)</code>, zum Beispiel <code>for i in range(4):</code>.",
@@ -825,7 +861,7 @@ dann 2, dann 3 – und genauso viele Zeichen landen in der Zeile.</p>`,
             need(
               R.forLoop(r),
               R.minLines(r, 3),
-              [increasing(r.lines.map(width)) || decreasing(r.lines.map(width)), "grow"]
+              [grows(r.lines), "grow"]
             ),
           feedback: { grow: 'Die Zeilen sind noch gleich lang. Lass die Länge mit dem Zähler wachsen: <code>"⭐" * i</code>.' },
           expert: {
@@ -880,7 +916,7 @@ print("Los!")</code></pre>
 <p><b>Ganz wichtig:</b> In der Schleife muss sich etwas ändern, das die Bedingung irgendwann
 <code>False</code> macht – hier wird <code>zahl</code> kleiner. Passiert das nicht, läuft die
 Schleife <i>ewig</i>. Keine Panik: Codaluna merkt das und hält dein Programm an (oder du
-drückst <b>Stop</b>).</p>
+drückst <b>Stopp</b>).</p>
 
 <p>Übrigens: <code>zahl = zahl - 1</code> kann man auch kurz <code>zahl -= 1</code> schreiben,
 genauso <code>zahl += 1</code>. Beides ist richtig.</p>`,
@@ -908,10 +944,12 @@ genauso <code>zahl += 1</code>. Beides ist richtig.</p>`,
             need(
               R.whileLoop(r),
               [containsRun(firstNumbers(r.lines), [10, 9, 8, 7, 6, 5, 4, 3, 2, 1]), "countdown"],
+              [!containsRun(firstNumbers(r.lines), [1, 0]), "untilOne"],
               [r.lines.length > 0 && numbers(r.lines[r.lines.length - 1]).length === 0, "finalLine"]
             ),
           feedback: {
             countdown: "Die Ausgabe soll von 10 bis 1 herunterzählen – eine Zahl pro Zeile.",
+            untilOne: "Dein Countdown zählt bis 0, er soll aber bei 1 aufhören. Welche Bedingung ist bei 1 noch wahr und bei 0 nicht mehr?",
             finalLine: "Gib nach der Schleife noch „Start! 🚀“ aus – <b>nicht</b> eingerückt, damit es nur einmal kommt.",
           },
           expert: {
@@ -1043,8 +1081,9 @@ den Wert bei jedem Tipp.</p>`,
               need(
                 [r.ast.selfUpdates > 0, "counter"],
                 R.tests(r),
-                [hasNumber(T(r).lines[T(r).lines.length - 1] || "", 3), "count3"],
-                [hasNumber(T(r, 1).lines[T(r, 1).lines.length - 1] || "", 1), "count1"]
+                // alles nach dem richtigen Tipp zählt, die Anzahl muss nicht in der letzten Zeile stehen
+                [hasNumber(chunk(r, 0, 3), 3), "count3"],
+                [hasNumber(chunk(r, 1, 1), 1), "count1"]
               ),
             feedback: {
               counter: "Erhöhe in der Schleife einen Zähler: <code>versuche = versuche + 1</code>.",
@@ -1103,6 +1142,8 @@ print(playlist[0])   # der erste Eintrag</code></pre>
               R.print(r),
               R.tests(r),
               [r.lines.some((l) => /\[.*\]/.test(l)), "printList"],
+              // aus der Liste geholt, nicht noch einmal hingeschrieben
+              [["Subscript", "For", "While", "Starred"].some((n) => r.node(n) > 0) || r.method("pop") > 0, "printFirst"],
               [lists(T(r), 3).some((l) => T(r).lines.some((x) => !/\[.*\]/.test(x) && mentions(x, l[0]))), "printFirst"]
             ),
           feedback: {
@@ -1244,7 +1285,12 @@ wählen – <code>for x in songs</code> ginge genauso, aber ein sprechender Name
               [(r.ast.callsInLoop.print || 0) > 0, "printInLoop"],
               R.tests(r),
               [
-                lists(T(r), 3).some((l) => l.every((x) => T(r).lines.some((line) => line.includes(String(x)))) && T(r).lines.length >= l.length),
+                lists(T(r), 3).some((l) => {
+                  // Zeilen mit der ganzen Liste darin zählen nicht (außer alle Einträge sind gleich)
+                  const whole = (line) => new Set(l).size > 1 && l.every((y) => mentions(line, y));
+                  const single = T(r).lines.filter((line) => !whole(line));
+                  return single.length >= l.length && l.every((x) => single.some((line) => line.includes(String(x))));
+                }),
                 "eachItem",
               ]
             ),
@@ -1324,6 +1370,7 @@ Platzhalter und heißt „hier passiert noch nichts“. Ersetze ihn durch deinen
               R.def(r),
               [r.ast.userCalls >= 2 || r.ast.defs.some((d) => (r.ast.callsInLoop[d.name] || 0) > 0), "twoCalls"],
               R.tests(r),
+              [T(r).out.includes("Zora") || !String(T(r).value).includes("Zora"), "returnNotPrint"],
               [T(r).out.includes("Zora"), "useName"],
               R.minLines(r, 2),
               [new Set(r.lines).size >= 2, "differentNames"]
@@ -1332,6 +1379,8 @@ Platzhalter und heißt „hier passiert noch nichts“. Ersetze ihn durch deinen
             twoCalls: 'Ruf die Funktion zweimal auf, jeweils in einer eigenen Zeile: <code>begruesse("Mia")</code>.',
             useName:
               'Deine Funktion soll den Namen ausgeben, den sie bekommt. Ersetze <code>pass</code> durch ein <code>print</code> mit <code>name</code>, zum Beispiel <code>print(f"Hallo {name}!")</code>.',
+            returnNotPrint:
+              "Deine Funktion baut die Begrüßung, gibt sie aber mit <code>return</code> zurück. Hier soll sie den Text selbst <b>ausgeben</b>: Nimm <code>print(…)</code> statt <code>return</code>. Was <code>return</code> kann, kommt in der nächsten Lektion.",
             differentNames: "Nimm zwei <b>verschiedene</b> Namen.",
           },
           expert: {
@@ -1406,13 +1455,13 @@ zweiten und <code>c</code> den dritten.</p>`,
             print(durchschnitt(2, 4, 6))
           `,
           xp: 45,
-          tests: [{ probe: "[call(fn(3), 2, 4, 6), call(fn(3), 1, 2, 3), call(fn(3), 10, 0, 5)]" }],
+          tests: [{ probe: "[call(fn(3), 2, 4, 6), call(fn(3), 1, 2, 3), call(fn(3), 10, 0, 5), call(fn(3), 1, 2, 4)]" }],
           check: (r) =>
             need(
               R.def(r),
               R.tests(r),
               [Array.isArray(T(r).value) && T(r).value.some((v) => v !== null && typeof v !== "object"), "returnsNothing"],
-              [sameNumbers(T(r).value, [4, 2, 5]), "wrongValues"],
+              [sameNumbers(T(r).value, [4, 2, 5, 7 / 3]), "wrongValues"],
               [r.num(4), "printResult"]
             ),
           feedback: {
@@ -1473,7 +1522,7 @@ print(held["level"])   # 3</code></pre>
           tests: [{ probe: "values(dict)" }],
           check: (r) =>
             need(
-              R.dict(r, 3),
+              [r.ast.dictLens.some((n) => n >= 3) || dicts(T(r), 3).length > 0, "fb.needDict", { n: 3 }], // auch mit held["farbe"] = … ergänzt
               [r.ast.strKeys >= 2, "accessByKey"],
               R.print(r),
               R.tests(r),
@@ -1579,7 +1628,7 @@ Karten in der Liste.</p>`,
             print("Punkte:", punkte, "von", len(karten))
           `,
           xp: 60,
-          tests: [{ fill: "???" }, { fill: "???", probe: 'call(fn(2), "8", "8")' }, { fill: "???", probe: 'call(fn(2), "7", "8")' }],
+          tests: [{ fill: "???" }, { fill: "???", probe: 'call(fn(2), "8", "8")' }, { fill: "???", probe: 'call(fn(2), "7", "8")' }, { fill: "???", probe: 'call(fn(2), "rom", "rom")' }],
           check: (r) =>
             need(
               R.def(r),
@@ -1588,10 +1637,10 @@ Karten in der Liste.</p>`,
               R.forLoop(r),
               // Gibt pruefe bei falschen Antworten nichts zurück, stürzt „punkte + None“ ab
               [!(T(r).error && T(r).error.type === "TypeError"), "returnZero"],
-              [Number(T(r, 1).value) === 1, "returnOne"],
+              [Number(T(r, 1).value) === 1 && Number(T(r, 3).value) === 1, "returnOne"],
               [Number(T(r, 2).value) === 0 && T(r, 2).value !== null, "returnZero"],
               R.tests(r),
-              [hasNumber(T(r).lines[T(r).lines.length - 1] || "", 0), "scoreAtEnd"]
+              [hasNumber(chunk(r, 0, T(r).chunks.length - 1), 0), "scoreAtEnd"] // nach der letzten Antwort, eine Abschiedszeile darf folgen
             ),
           feedback: {
             threeCards: 'Ergänze in der Liste <code>karten</code> mindestens zwei eigene Karten, jede mit <code>"frage"</code> und <code>"antwort"</code>.',
@@ -1841,7 +1890,7 @@ negativem Versatz entschlüsselt sie wieder.</p>`,
               need(
                 R.def(r),
                 R.ret(r),
-                [r.node("Mod") > 0, "useMod"],
+                [r.node("Mod") > 0 || val(r, 1) === "ABC", "useMod"], // mit if über das Z hinaus geht es auch
                 R.tests(r),
                 [val(r, 0) === "KDOOR", "shift"],
                 [val(r, 1) === "ABC", "wrap"],
@@ -1898,13 +1947,19 @@ pixel(7, 4, "gold")</code></pre>
             for y in range(10, 15):
                 pixel(7, y, "braun")
                 pixel(8, y, "braun")
-            # Krone
-            for y in range(3, 10):
-                for x in range(4, 12):
-                    pixel(x, y, "grün")
+            # Krone: Jede Schleife malt waagerechte Linien
+            for x in range(6, 10):
+                pixel(x, 4, "grün")
+            for x in range(5, 11):
+                pixel(x, 5, "grün")
+                pixel(x, 6, "grün")
+            for x in range(4, 12):
+                pixel(x, 7, "grün")
+                pixel(x, 8, "grün")
+                pixel(x, 9, "grün")
             # Äpfel
-            pixel(6, 5, "rot")
-            pixel(9, 7, "rot")
+            pixel(6, 6, "rot")
+            pixel(9, 8, "rot")
           `,
           xp: 45,
           check: (r) =>
@@ -2022,11 +2077,13 @@ warm war.</p>`,
             check: (r) =>
               need(
                 [r.call("round") > 0, "useRound"],
+                [numbers(r.out).some((n) => Math.abs(n - 23.3) < 1e-9), "rounded"],
                 [r.node("For") > 0 && r.node("If") > 0, "countLoop"],
                 [r.num(4), "count4"]
               ),
             feedback: {
               useRound: "Runde mit <code>round(…, 1)</code>.",
+              rounded: "Gib auch den gerundeten Durchschnitt aus. Mit einer Nachkommastelle sind es 23.3 Grad.",
               countLoop: "Zähle mit einer <code>for</code>-Schleife und einem <code>if</code>, wie viele Werte über 22 liegen.",
               count4: "Es waren 4 Tage über 22 Grad (25, 28, 23 und 24).",
             },

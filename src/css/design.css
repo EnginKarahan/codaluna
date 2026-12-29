@@ -238,7 +238,7 @@ pre code { background: none; padding: 0; color: #e6e1d6; white-space: pre; }
   color: #e6e1d6;
 }
 .CodeMirror-gutters { background: var(--bg-deep); border-right: 1px solid #23211e; }
-.CodeMirror-linenumber { color: #6d6960; }
+.CodeMirror-linenumber { color: #878279; }
 .CodeMirror-cursor { border-left: 2px solid var(--accent); }
 .CodeMirror-selected { background: #33302a !important; }
 .CodeMirror-focused .CodeMirror-selected { background: #4a3f2c !important; }

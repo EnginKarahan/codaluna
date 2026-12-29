@@ -23,6 +23,8 @@ export function createStage({ append }) {
   let songStart = 0;
   let songEnd = 0;
   let endTimer = 0;
+  let describeTimer = 0;
+  const lit = new Set(); // leuchtende Punkte
 
   function ensure() {
     if (card) return;
@@ -51,19 +53,30 @@ export function createStage({ append }) {
     ensure();
     if (!canvas.hidden) return;
     canvas.hidden = false;
-    canvas.setAttribute("aria-label", t("stage.screenAria"));
     resize(size);
+  }
+
+  // Was der Bildschirm zeigt, für Screenreader: wie viele Punkte leuchten
+  function describe() {
+    clearTimeout(describeTimer);
+    describeTimer = setTimeout(() => {
+      if (canvas) canvas.setAttribute("aria-label", t("stage.screenAria", { on: lit.size, all: size * size }));
+    }, 100);
   }
 
   function resize(n) {
     size = n;
+    lit.clear();
     canvas.width = canvas.height = n * CELL;
     ctx.fillStyle = GAP;
     ctx.fillRect(0, 0, canvas.width, canvas.height);
     for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) cell(x, y, null);
+    describe();
   }
 
   function cell(x, y, color) {
+    if (color && color !== "#000000") lit.add(y * size + x);
+    else lit.delete(y * size + x);
     ctx.fillStyle = color || OFF;
     ctx.beginPath();
     if (ctx.roundRect) ctx.roundRect(x * CELL + 1, y * CELL + 1, CELL - 2, CELL - 2, 2);
@@ -88,11 +101,13 @@ export function createStage({ append }) {
         if (!int(ev.x, 0, size - 1) || !int(ev.y, 0, size - 1) || !color(ev.c)) return;
         showScreen();
         cell(ev.x, ev.y, ev.c);
+        describe();
         break;
       case "fill":
         if (!color(ev.c)) return;
         showScreen();
         for (let y = 0; y < size; y++) for (let x = 0; x < size; x++) cell(x, y, ev.c);
+        describe();
         break;
       case "tone":
         if (!num(ev.at, 600) || !num(ev.d, 60) || (ev.k === "note" && !num(ev.f, 20000))) return;
@@ -132,7 +147,8 @@ export function createStage({ append }) {
     info.hidden = false;
     const n = tones;
     const muted = !soundOn();
-    const text = muted ? t("stage.muted", { n }) : playing ? t("stage.playing", { n }) : t("stage.played", { n });
+    const key = muted ? "stage.muted" : playing ? "stage.playing" : "stage.played";
+    const text = t(n === 1 ? key + "1" : key, { n });
     const label = info.querySelector(".si-text");
     if (label.textContent !== text) label.textContent = text;
     info.querySelector(".eq").hidden = muted || !playing;
@@ -182,6 +198,8 @@ export function createStage({ append }) {
     card = canvas = ctx = info = null;
     size = 16;
     tones = 0;
+    lit.clear();
+    clearTimeout(describeTimer);
   }
 
   // Erfüllt sich, sobald Lumos Flug fertig animiert ist (sofort, wenn es keinen gibt)
@@ -209,7 +227,6 @@ function createWorld(card, ev) {
   canvas.height = h * TILE;
   canvas.style.width = Math.min(w * TILE, 480) + "px";
   canvas.hidden = false;
-  canvas.setAttribute("aria-label", t("stage.worldAria"));
   canvas.tabIndex = 0; // auch per Tastatur vorspulbar (Enter / Leertaste)
   canvas.onkeydown = (e) => {
     if ((e.key === "Enter" || e.key === " ") && !e.ctrlKey && !e.metaKey) {
@@ -222,6 +239,9 @@ function createWorld(card, ev) {
   const crystals = new Set();
   rows.forEach((row, y) => [...row].forEach((ch, x) => ch === "*" && crystals.add(x + "," + y)));
   const total = crystals.size;
+  // Felder heißen für Screenreader „Spalte/Reihe“, gezählt ab 1 von links oben
+  const place = (x, y) => `${Number(x) + 1}/${Number(y) + 1}`;
+  const goals = rows.flatMap((row, y) => [...row].flatMap((ch, x) => (ch === "G" ? [place(x, y)] : [])));
   const light = getComputedStyle(document.documentElement).getPropertyValue("--lumo-light").trim() || "#34d3b5";
 
   let pos = { x: ev.x, y: ev.y, a: ANGLE[ev.d] ?? 0 };
@@ -341,6 +361,16 @@ function createWorld(card, ev) {
     drawLumo(lumoX, lumoY, angle, shake);
   }
 
+  // Das Bild in Worten: Lage von Lumo, Ladestation und übrigen Kristallen
+  function describe() {
+    const dir = Object.keys(ANGLE).find((d) => ANGLE[d] === pos.a) || "E";
+    const left = [...crystals].map((key) => place(...key.split(",")));
+    const text = t("stage.worldAria", {
+      w, h, lumo: place(pos.x, pos.y), dir: t("stage.dir" + dir), goal: goals.join(", ") || "–", crystals: left.join(", ") || "–",
+    });
+    if (canvas.getAttribute("aria-label") !== text) canvas.setAttribute("aria-label", text);
+  }
+
   function updateInfo() {
     const busy = !!(current || queue.length);
     const text = `${total ? t("stage.worldCrystals", { c: collected, t: total }) + " · " : ""}${t("stage.worldSteps", { s: steps })}`;
@@ -415,6 +445,7 @@ function createWorld(card, ev) {
     }
     draw(x, y, a, shake, now);
     updateInfo();
+    if (!current && !queue.length) describe();
     if (current || queue.length || sparkle) frame = requestAnimationFrame(loop);
     else settle();
   }
@@ -431,6 +462,7 @@ function createWorld(card, ev) {
 
   draw(pos.x, pos.y, pos.a, 0, 0);
   updateInfo();
+  describe();
 
   return {
     push(ev) {

@@ -165,7 +165,8 @@ they can't start with a digit.</p>`,
 <code>*</code> instead of “×” and <code>/</code> instead of “÷”.</p>
 
 <p><b>Important:</b> write numbers without quotation marks. Otherwise Python treats them as
-text and doesn't calculate (<code>"5" + "3"</code> would give <code>"53"</code> instead of <code>8</code>!).</p>
+text and doesn't calculate (<code>"5" + "3"</code> would give <code>"53"</code> instead of <code>8</code>!).
+You write decimals with a point: <code>2.5</code>.</p>
 
 <pre><code>hours = 3
 per_hour = 12
@@ -401,6 +402,7 @@ Careful: <code>==</code> asks “is it equal?”, while a single <code>=</code> 
       threeCompares: "You need at least three comparisons, for example with <code>&gt;</code>, <code>&lt;</code> and <code>==</code>.",
       printResults: "Print the result of each comparison with <code>print(…)</code>.",
       needFalse: "At least one comparison should come out as <code>False</code>, for example <code>print(5 == 6)</code>.",
+      sameCompare: "That is the same comparison every time. Try <b>different</b> ones, for example one with <code>&gt;</code> and one with <code>==</code>.",
     },
     expert: {
       html: `
@@ -520,6 +522,7 @@ With a comma you can mix text and numbers in <code>print</code>.</p>`,
       print("You rolled:", number)
     `,
     feedback: {
+      exact16: "A dice shows 1 to 6, and each of those numbers has to be possible. Check the two numbers in the brackets: <code>random.randint(1, 6)</code>.",
       useRandint: "Use <code>random.randint(1, 6)</code> to get a random number.",
       range16: "The number you roll should be between 1 and 6 and come at the end of the output.",
       notRandom: "The number is the same every time. Print the result of <code>random.randint(1, 6)</code>.",
@@ -713,6 +716,7 @@ can press <b>Stop</b>).</p>
     `,
     feedback: {
       countdown: "The output should count down from 10 to 1 – one number per line.",
+      untilOne: "Your countdown goes down to 0, but it should stop at 1. Which condition is still true at 1 but no longer at 0?",
       finalLine: "After the loop, print “Lift-off! 🚀” as well – <b>not</b> indented, so that it only appears once.",
     },
     expert: {
@@ -1019,6 +1023,7 @@ mission “Right turn”.</p>`,
       twoCalls: 'Call the function twice, each time on a line of its own: <code>greet("Mia")</code>.',
       useName:
         'Your function should print the name it receives. Replace <code>pass</code> with a <code>print</code> that uses <code>name</code>, for example <code>print(f"Hello {name}!")</code>.',
+      returnNotPrint: "Your function builds the greeting but hands it back with <code>return</code>. Here it should <b>print</b> the text itself: use <code>print(…)</code> instead of <code>return</code>. You'll find out what <code>return</code> can do in the next lesson.",
       differentNames: "Use two <b>different</b> names.",
     },
     expert: {
@@ -1462,13 +1467,19 @@ switches a pixel off again, and <code>fill(colour)</code> colours in the whole s
       for y in range(10, 15):
           pixel(7, y, "brown")
           pixel(8, y, "brown")
-      # Leaves
-      for y in range(3, 10):
-          for x in range(4, 12):
-              pixel(x, y, "green")
+      # Leaves: each loop draws horizontal lines
+      for x in range(6, 10):
+          pixel(x, 4, "green")
+      for x in range(5, 11):
+          pixel(x, 5, "green")
+          pixel(x, 6, "green")
+      for x in range(4, 12):
+          pixel(x, 7, "green")
+          pixel(x, 8, "green")
+          pixel(x, 9, "green")
       # Apples
-      pixel(6, 5, "red")
-      pixel(9, 7, "red")
+      pixel(6, 6, "red")
+      pixel(9, 8, "red")
     `,
     feedback: {
       usePixel: 'Switch pixels on with <code>pixel(x, y, "colour")</code> – for that, <code>from station import pixel</code> goes right at the top.',
@@ -1562,6 +1573,7 @@ and use a loop to find out on how many days it was <b>warmer than 22 degrees</b>
       `,
       feedback: {
         useRound: "Round with <code>round(…, 1)</code>.",
+        rounded: "Print the rounded average as well. With one decimal place it is 23.3 degrees.",
         countLoop: "Use a <code>for</code> loop and an <code>if</code> to count how many values are above 22.",
         count4: "There were 4 days above 22 degrees (25, 28, 23 and 24).",
       },

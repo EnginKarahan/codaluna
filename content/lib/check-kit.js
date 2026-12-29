@@ -51,6 +51,7 @@ const EMPTY_AST = {
   defs: [],
   userCalls: 0,
   compares: 0,
+  compareKinds: 0,
   elifs: 0,
   elses: 0,
   loopDepth: 0,
@@ -68,6 +69,7 @@ const EMPTY_AST = {
   strAssigns: {},
   opsWithNames: {},
   forIters: [],
+  rangeLens: [],
   listDicts: 0,
   codeLines: 0,
 };

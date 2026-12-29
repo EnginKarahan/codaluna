@@ -17,21 +17,34 @@
   height: 100dvh;
 }
 
-/* Hinweis, wenn der Browser nicht speichert (Zeile 2, sonst leer) */
+/* Bleibende Hinweise: Speichern klappt nicht, neue Fassung (Zeile 2, sonst leer) */
 #app > .header { grid-row: 1; }
 #app > .body { grid-row: 3; }
-.save-warning {
-  grid-row: 2;
+.notices { grid-row: 2; }
+.notice-bar {
   display: flex; align-items: center; flex-wrap: wrap; gap: 6px 10px;
   padding: 8px 14px;
-  background: #3a2320;
-  border-bottom: 1px solid #6b3f38;
-  color: #f6ddd7;
+  background: #131d19;
+  border-bottom: 1px solid #24473f;
+  color: #dff3ec;
   font-size: 14px; font-weight: 600;
 }
-.save-warning .sw-ico { display: inline-flex; }
-.save-warning .sw-text { flex: 1 1 220px; }
-.save-warning .btn { color: #f6ddd7; }
+.notice-bar .nb-ico { display: inline-flex; }
+.notice-bar .nb-text { flex: 1 1 220px; }
+.notice-bar .btn-ghost { color: inherit; }
+.notice-bar .btn-ghost:hover { background: #ffffff14; }
+.notice-bar.save-warning { background: #3a2320; border-color: #6b3f38; color: #f6ddd7; }
+
+/* Sprunglink: erst sichtbar, wenn ihn die Tastatur erreicht */
+.skip-link {
+  position: fixed; top: 8px; left: 8px; z-index: 320;
+  padding: 10px 16px;
+  border-radius: var(--r-md);
+  background: var(--accent); color: var(--on-accent);
+  font-weight: 700; text-decoration: none;
+  transform: translateY(-200%);
+}
+.skip-link:focus { transform: none; }
 
 /* =============================== Header ================================== */
 .header {
@@ -81,7 +94,6 @@
 .stat { display: flex; align-items: center; gap: 8px; font-size: 13.5px; font-weight: 600; }
 .stat .val { color: var(--chrome-text); font-weight: 700; }
 .stat-label { font-size: 13px; font-weight: 500; color: var(--chrome-faint); }
-@media (max-width: 1120px) { .stat[data-kind="week"] .stat-label { display: none; } }
 
 .xp-wrap { display: flex; align-items: center; gap: 8px; padding-left: 14px; border-left: 1px solid var(--chrome-line); height: 20px; }
 .level-badge { color: var(--chrome-text); font-weight: 750; font-size: 14px; min-width: 1ch; }
@@ -253,6 +265,7 @@
   grid-template-columns: minmax(320px, 42%) 1fr;
   min-height: 0;
 }
+.lesson-pane:focus { outline: none; }  /* nur Ziel des Sprunglinks */
 .lesson-pane {
   overflow-y: auto;
   padding: 28px 36px 48px;
@@ -529,7 +542,7 @@
 .err-card .err-line .ln {
   flex: none; display: inline-flex; align-items: center; justify-content: flex-end; gap: 2px;
   min-width: 40px; padding-right: 10px;
-  color: #8a6f68; font-size: 12px; user-select: none;
+  color: #a3877f; font-size: 12px; user-select: none;
 }
 .err-card .err-line.fix .ln { color: #4fd6b8; }
 .err-card .err-line code { background: none; padding: 0; color: #e6e1d6; white-space: pre; font-size: inherit; line-height: inherit; }
@@ -553,6 +566,8 @@
 .result-card .rc-title { display: flex; align-items: center; gap: 10px; font-weight: 750; font-size: 15px; }
 .result-card .rc-title .ico { display: flex; }
 .result-card .rc-text { margin-top: 4px; padding-left: 28px; font-size: 14.5px; line-height: 1.6; color: #d9d5cc; }
+.result-card .rc-text p { margin: 0; }
+.result-card .rc-text p + p { margin-top: 8px; }
 .result-card .rc-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; padding-left: 28px; }
 .result-card .rc-actions .btn-ghost { color: var(--chrome-muted); }
 .result-card .rc-actions .btn-ghost:hover { color: var(--chrome-text); background: var(--chrome-hover); }
@@ -567,7 +582,7 @@
 .result-card.reward { --card-bg: #1c1913; --card-line: #4a3a1d; padding: 10px 14px; }
 .result-card.reward .rw { display: flex; align-items: center; gap: 8px; font-weight: 700; color: #f2b45a; padding: 2px 0; }
 .result-card .linkbtn { color: #4fd6b8; }
-.result-card .rw-more { margin-top: 6px; font-size: 13.5px; }
+.result-card .rw-more { margin-top: 4px; min-height: 28px; font-size: 13.5px; }
 
 /* Eingabezeile für input() */
 .console-input {
@@ -587,6 +602,7 @@
   background: transparent; border: none; color: var(--chrome-text);
   padding: 6px 0;
 }
+.console-input input::placeholder { color: #928d83; opacity: 1; }
 .console-input input:focus { outline: none; }
 .console-input:focus-within { box-shadow: inset 0 0 0 1px var(--teal); }
 .console-input .input-send { color: var(--teal); min-height: 32px; }
@@ -635,9 +651,9 @@
   display: grid; place-items: center;
   background: var(--bg);
   z-index: 300;
-  transition: opacity .3s ease;
+  transition: opacity .3s ease, visibility 0s .3s;
 }
-.boot.hide { opacity: 0; pointer-events: none; }
+.boot.hide { opacity: 0; visibility: hidden; pointer-events: none; }  /* visibility: auch für Screenreader weg */
 .boot .box { text-align: center; color: var(--text-muted); }
 .boot .box .big { font-weight: 750; font-size: 20px; color: var(--text); }
 .boot .box p { max-width: 340px; margin: 0 auto 16px; padding: 0 16px; font-size: 16px; line-height: 1.5; color: var(--text); }
@@ -660,7 +676,8 @@
 .mtabs { display: none; }
 .scrim { display: none; }
 
-@media (max-width: 960px) {
+/* Lernpfad als Schublade: Neben ihm bliebe der Erklärung sonst weniger Platz als am Handy */
+@media (max-width: 1200px) {
   #menu-btn { display: inline-flex; margin-left: -6px; }
   .body { grid-template-columns: 1fr; position: relative; }
 
@@ -681,7 +698,9 @@
     z-index: 35;
   }
   .sidebar.open ~ .scrim { display: block; }
+}
 
+@media (max-width: 960px) {
   /* Aufgabe | Code als Segment-Schalter */
   .mtabs {
     display: flex;
@@ -713,7 +732,25 @@
   .xp-bar { width: 72px; }
 }
 
+/* Kopfzeile: „Woche“ und „Level“ bleiben lesbar, dafür weichen nacheinander die Balken, das Logo und die Stufe.
+   Gemessen in allen Sprachen, auch mit dem Knopf „App installieren“. */
+@media (max-width: 800px) {
+  .brand { margin-right: 0; }
+  .brand .name { display: none; }
+  .stats-btn { gap: 10px; padding: 0 8px; margin-right: 0; }
+  .stats-btn .week-dots, .stats-btn .xp-bar { display: none; }
+  .xp-wrap { padding-left: 10px; }
+}
+@media (max-width: 480px) {
+  .brand, #theme-btn { display: none; }  /* Hell/Dunkel steht auch im Lernpfad */
+  .stats-btn { gap: 8px; padding: 0 4px; }
+  .stat { gap: 5px; }
+  .xp-wrap { gap: 5px; padding-left: 8px; }
+}
+@media (max-width: 380px) { .xp-wrap { display: none; } }  /* steht im Fortschritt, den der Knopf öffnet */
+
 @media (max-width: 600px) {
+  .notice-bar .nb-text { flex-basis: calc(100% - 40px); }  /* Knöpfe zusammen in der Zeile darunter */
   .lesson-pane { padding: 18px 16px 32px; }
   .lesson-pane h1 { font-size: 25px; }
   .toolbar { gap: 2px; padding: 0 6px; }
@@ -721,16 +758,10 @@
   .toolbar .btn { padding-left: .7em; padding-right: .7em; }
   #run-btn { min-width: 0; padding-left: 1em; padding-right: 1.1em; }
   #run-btn .btxt { display: inline; }  /* "Ausführen" bleibt lesbar */
-  .brand { margin-right: 0; }
-  .brand .name { display: none; }
   .header { gap: 2px; }
-  .stats-btn { gap: 10px; padding: 0 8px; margin-right: 0; }
-  .xp-bar { display: none; }
-  .xp-wrap { padding-left: 10px; }
   .help-btn { width: 36px; height: 36px; }
 }
 @media (max-width: 380px) {
-  #theme-btn { display: none; }  /* sehr schmal: Theme-Knopf weicht, alles andere bleibt erreichbar */
   .result-card .rc-text, .result-card .rc-actions { padding-left: 0; }
   .err-card .err-msg, .err-card .err-orig { padding-left: 14px; }
   .err-card .err-code, .err-card .err-fix-bar { margin-left: 14px; }
@@ -857,6 +888,7 @@
   left: 50%; bottom: calc(22px + env(safe-area-inset-bottom, 0px));
   transform: translateX(-50%) translateY(16px);
   opacity: 0; pointer-events: none;
+  width: max-content;  /* sonst nur bis zur halben Fensterbreite, weil left bei 50% steht */
   max-width: calc(100vw - 32px);
   padding: 11px 18px;
   border-radius: var(--r-md);
@@ -916,7 +948,7 @@
   font-size: 12.5px;
   color: var(--text-faint);
 }
-.side-legal a { color: var(--text-faint); }
+.side-legal a { display: inline-flex; align-items: center; min-height: 28px; color: var(--text-faint); }
 .side-legal a:hover { color: var(--text); }
 
 /* Anmelde-Dialog */
@@ -1230,7 +1262,7 @@
 .story-lumo { flex: none; margin-top: -2px; }
 .story-text p { margin: 0; color: var(--text); line-height: 1.6; font-size: 15.5px; }
 .story-who { font-weight: 750; color: var(--teal-ink); margin-right: 4px; }
-.story-jump { display: inline-flex; align-items: center; gap: 4px; margin-top: 6px; font-size: 13.5px; }
+.story-jump { display: inline-flex; align-items: center; gap: 4px; min-height: 28px; margin-top: 4px; font-size: 13.5px; }
 .story.boss { box-shadow: inset 0 0 0 1px var(--accent-line); }
 .story.boss .story-who { color: var(--accent-ink); }
 .region-banner {
@@ -1257,7 +1289,8 @@
 /* Willkommen */
 .welcome-modal { max-width: 480px; }
 .welcome-lumo { display: flex; }
-.welcome-parents { font-size: 13.5px; margin-top: 18px !important; }
+.welcome-parents { font-size: 13.5px; margin-top: 14px !important; }
+.welcome-parents a { display: inline-flex; align-items: center; min-height: 28px; }
 
 /* Stationskarte */
 .map-modal { max-width: 660px; }

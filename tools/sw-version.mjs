@@ -5,8 +5,8 @@
 //
 // Die Version ist ein Hash über alle Dateien der CORE-Liste. Ändert sich eine App-Datei,
 // ändert sich die Version, und Browser laden beim nächsten Besuch die neue Fassung.
-// Außerdem wird geprüft, dass jede App-Datei (src/, content/) in CORE steht – sonst
-// würde sie offline fehlen.
+// Außerdem wird geprüft, dass jede App-Datei (src/, content/) in CORE steht und dass alles, worauf
+// index.html und das Manifest verweisen, in CORE oder VENDOR steht – sonst würde es offline fehlen.
 
 import { readFileSync, writeFileSync, readdirSync, statSync, existsSync } from "node:fs";
 import { createHash } from "node:crypto";
@@ -21,10 +21,27 @@ const sw = readFileSync(swPath, "utf8");
 const block = sw.match(/const CORE = \[([\s\S]*?)\];/);
 if (!block) throw new Error("CORE-Liste in sw.js nicht gefunden");
 const core = [...block[1].matchAll(/"([^"]+)"/g)].map((m) => m[1]);
+const vendorBlock = sw.match(/const VENDOR = \[([\s\S]*?)\];/);
+if (!vendorBlock) throw new Error("VENDOR-Liste in sw.js nicht gefunden");
+const vendor = [...vendorBlock[1].matchAll(/"([^"]+)"/g)].map((m) => m[1]);
 const fileOf = (url) => join(ROOT, url === "/" ? "index.html" : url.slice(1));
 
 const problems = [];
 for (const url of core) if (!existsSync(fileOf(url))) problems.push(`CORE-Datei fehlt auf der Platte: ${url}`);
+for (const url of vendor) if (!existsSync(fileOf(url))) problems.push(`VENDOR-Datei fehlt auf der Platte: ${url}`);
+
+// Alles, was die Startseite und das Manifest laden, muss in einer der beiden Listen stehen
+const html = readFileSync(join(ROOT, "index.html"), "utf8");
+const manifest = JSON.parse(readFileSync(join(ROOT, "manifest.webmanifest"), "utf8"));
+const linked = [
+  ...[...html.matchAll(/<(?:script|link|img)\b[^>]*?\b(?:src|href)="(\/[^"]*)"/g)].map((m) => ["index.html", m[1]]),
+  ...[...(manifest.icons || []), ...(manifest.screenshots || [])].map((i) => ["manifest.webmanifest", i.src]),
+  ["manifest.webmanifest", manifest.start_url],
+];
+for (const [from, ref] of linked) {
+  const url = new URL(ref, "https://codaluna.invalid/").pathname;
+  if (!core.includes(url) && !vendor.includes(url)) problems.push(`${from} verweist auf ${url}, das weder in CORE noch in VENDOR steht`);
+}
 
 // Jede ausgelieferte App-Datei muss in CORE stehen
 function walk(dir) {

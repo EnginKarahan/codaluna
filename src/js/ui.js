@@ -11,6 +11,43 @@ export function isModalOpen() {
   return !!document.querySelector(".modal-overlay, .tour");
 }
 
+// Tab bleibt in root (Dialog, Tour): vom letzten Element zum ersten und umgekehrt
+export function trapTab(e, root) {
+  if (e.key !== "Tab") return;
+  const items = [...root.querySelectorAll(FOCUSABLE)].filter((x) => x.offsetParent !== null);
+  if (!items.length) return;
+  const first = items[0];
+  const last = items[items.length - 1];
+  const inside = root.contains(document.activeElement);
+  if (e.shiftKey && (!inside || document.activeElement === first)) {
+    e.preventDefault();
+    last.focus();
+  } else if (!e.shiftKey && (!inside || document.activeElement === last)) {
+    e.preventDefault();
+    first.focus();
+  }
+}
+
+// Bleibender Hinweis unter der Kopfzeile. buttons: [{ label, onClick, primary }], dazu immer „Schließen“.
+// Liefert das Element; remove() nimmt ihn wieder weg.
+export function noticeBar({ className = "", glyph = "info", text, role = "status", buttons = [] }) {
+  const bar = document.createElement("div");
+  bar.className = `notice-bar ${className}`;
+  bar.setAttribute("role", role);
+  bar.innerHTML = `<span class="nb-ico" aria-hidden="true">${icon(glyph)}</span><span class="nb-text">${text}</span>`;
+  for (const b of [...buttons, { label: t("dlg.close"), onClick: () => bar.remove(), close: true }]) {
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = "btn " + (b.primary ? "btn-primary" : "btn-ghost");
+    if (b.close) btn.dataset.close = "";
+    btn.textContent = b.label;
+    btn.onclick = b.onClick;
+    bar.appendChild(btn);
+  }
+  document.getElementById("notices").appendChild(bar);
+  return bar;
+}
+
 // Modaler Dialog mit Fokusführung: Fokus hinein, Tab bleibt drin, Escape schließt.
 // closeButton: Schließen-Kreuz oben rechts (für lange Dialoge, deren Knöpfe unten liegen)
 export function openModal({ html, label, className = "", dismissible = true, closeButton = false, onClose }) {
@@ -37,18 +74,8 @@ export function openModal({ html, label, className = "", dismissible = true, clo
       e.preventDefault();
       e.stopPropagation();
       close(null);
-    } else if (e.key === "Tab") {
-      const items = [...modal.querySelectorAll(FOCUSABLE)].filter((x) => x.offsetParent !== null);
-      if (!items.length) return;
-      const first = items[0];
-      const last = items[items.length - 1];
-      if (e.shiftKey && document.activeElement === first) {
-        e.preventDefault();
-        last.focus();
-      } else if (!e.shiftKey && document.activeElement === last) {
-        e.preventDefault();
-        first.focus();
-      }
+    } else {
+      trapTab(e, modal);
     }
   }
 

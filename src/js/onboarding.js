@@ -1,7 +1,8 @@
 // Codaluna – Einstieg: Willkommens-Dialog beim ersten Start + geführte Tour.
-// ctx = { el, setTab, isMobile, t, openDrawer, closeDrawer }
+// ctx = { el, setTab, hasDrawer, t, closeDrawer }
 
-import { openModal } from "/src/js/ui.js";
+import { openModal, trapTab } from "/src/js/ui.js";
+import { tDevice } from "/src/js/i18n.js";
 import { lumo } from "/src/js/companion.js";
 
 const SEEN_KEY = "pyquest.onboarded.v1";
@@ -45,16 +46,16 @@ function showWelcome(ctx) {
 
 function tourSteps(ctx) {
   const t = ctx.t;
-  const mobile = ctx.isMobile();
+  const drawer = ctx.hasDrawer(); // Lernpfad steckt hinter dem Menü-Knopf
   return [
     { sel: "#lesson-pane", tab: "task", title: t("ob.step1.title"), text: t("ob.step1.text") },
     { sel: ".editor-host", tab: "code", title: t("ob.step2.title"), text: t("ob.step2.text") },
-    { sel: "#run-btn", tab: "code", title: t("ob.step3.title"), text: t("ob.step3.text") },
+    { sel: "#run-btn", tab: "code", title: t("ob.step3.title"), text: tDevice("ob.step3.text") },
     { sel: "#console-out", tab: "code", title: t("ob.step4.title"), text: t("ob.step4.text") },
     {
-      sel: mobile ? "#menu-btn" : "#sidebar",
+      sel: drawer ? "#menu-btn" : "#sidebar",
       title: t("ob.step5.title"),
-      text: mobile ? t("ob.step5.textMobile") : t("ob.step5.text"),
+      text: drawer ? t("ob.step5.textMobile") : t("ob.step5.text"),
     },
     { sel: "#stats-btn", title: t("ob.step6.title"), text: t("ob.step6.text") },
   ];
@@ -84,6 +85,8 @@ export function startTour(ctx) {
     } else if (e.key === "ArrowLeft" && i > 0) {
       i--;
       show();
+    } else {
+      trapTab(e, card);
     }
   };
   function cleanup() {
@@ -91,7 +94,9 @@ export function startTour(ctx) {
     window.removeEventListener("resize", onResize);
     document.removeEventListener("keydown", onKey, true);
     ctx.setTab("task");
-    if (before && before.focus) before.focus({ preventScroll: true });
+    // Der Knopf im Willkommensdialog, der die Tour gestartet hat, ist inzwischen weg
+    const back = before && before.isConnected && before !== document.body ? before : ctx.el.helpBtn;
+    back.focus({ preventScroll: true });
   }
   function next() {
     i++;

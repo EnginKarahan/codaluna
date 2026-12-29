@@ -2,7 +2,7 @@
 """Codaluna – Browser-Test (Ende zu Ende) mit Playwright.
 
 Startet serve.py auf einem freien Port und bedient die App wie eine Lernende:
-Ausführen, Fehler, Erfolg, Weiter, input(), Stop, Endlosschleife, Editor-Tasten,
+Ausführen, Fehler, Erfolg, Weiter, input(), Stopp, Endlosschleife, Editor-Tasten,
 Fortschritt nach Neuladen, Sprachwechsel, Mobilansicht, geteilte Links, Offline-Start.
 Zuerst läuft der Abschnitt mit den Zeitmessungen allein, danach die übrigen gleichzeitig.
 
@@ -88,7 +88,7 @@ async def desktop(browser, base, shots):
 
     t0 = time.time()
     await page.goto(base + "/")
-    await page.wait_for_selector("#boot.hide", timeout=20000)
+    await page.wait_for_selector("#boot.hide", state="attached", timeout=20000)
     check("Startbildschirm verschwindet schnell", time.time() - t0 < 5, f"{time.time() - t0:.1f}s")
     welcome = await page.query_selector(".welcome-modal")
     check("Willkommensdialog beim ersten Start", welcome is not None)
@@ -228,7 +228,7 @@ async def desktop(browser, base, shots):
     await set_code(page, "# mein Entwurf\n")
     await asyncio.sleep(0.6)  # Autosave
     await page.reload()
-    await page.wait_for_selector("#boot.hide", timeout=20000)
+    await page.wait_for_selector("#boot.hide", state="attached", timeout=20000)
     title = await page.inner_text("#lesson-pane h1")
     check("Nach Neuladen geht es bei der letzten Lektion weiter", "Spar" in title, title)
     check("Code wurde automatisch gespeichert", "mein Entwurf" in await get_code(page))
@@ -273,7 +273,7 @@ async def mobile(browser, base, shots):
     ctx = await new_context(browser, viewport={"width": 360, "height": 740}, has_touch=True, **phone)
     page = await ctx.new_page()
     await page.goto(base + "/")
-    await page.wait_for_selector("#boot.hide", timeout=20000)
+    await page.wait_for_selector("#boot.hide", state="attached", timeout=20000)
     if await page.query_selector("[data-skip]"):
         await page.click("[data-skip]")
     await wait_idle(page, 60)
@@ -309,7 +309,7 @@ async def missions(browser, base, shots):
     page.on("pageerror", lambda e: errors.append(str(e)))
     await page.add_init_script("localStorage.setItem('pyquest.onboarded.v1','1')")
     await page.goto(base + "/")
-    await page.wait_for_selector("#boot.hide", timeout=20000)
+    await page.wait_for_selector("#boot.hide", state="attached", timeout=20000)
     await wait_idle(page, 60)
     await page.evaluate("document.querySelector('.lesson-item[data-id=\"g-1\"]').click()")  # gesperrt (aria-disabled)
     await asyncio.sleep(0.2)
@@ -342,7 +342,7 @@ async def missions(browser, base, shots):
     # Weiter-Knopf öffnet keine Mission, die erst mit dem Hauptkurs aufgeht (d-4 braucht die for-Lektion)
     await page.evaluate("localStorage.setItem('pyquest.progress.v2', JSON.stringify({v:2, completed:{'d-1':'2026-10-16','d-2':'2026-10-16'}, last:'d-3'}))")
     await page.reload()
-    await page.wait_for_selector("#boot.hide", timeout=20000)
+    await page.wait_for_selector("#boot.hide", state="attached", timeout=20000)
     await wait_idle(page, 60)
     await run(page, "from drone import *\nmove()\nmove()\ncollect()\nmove()\nmove()\ncollect()\nmove()\nmove()\n")
     await page.wait_for_selector(".result-card.ok", timeout=15000)
@@ -351,7 +351,7 @@ async def missions(browser, base, shots):
     # Gescheiterte Testwelt: Abzählen statt Sensor besteht nur das sichtbare Eisfeld, die andere Welt wird gezeigt
     await page.evaluate("localStorage.setItem('pyquest.progress.v2', JSON.stringify({v:2, completed:{'s2-l6':'2026-10-16','d-1':'2026-10-16','d-2':'2026-10-16','d-3':'2026-10-16','d-4':'2026-10-16'}, last:'d-5'}))")
     await page.reload()
-    await page.wait_for_selector("#boot.hide", timeout=20000)
+    await page.wait_for_selector("#boot.hide", state="attached", timeout=20000)
     await wait_idle(page, 60)
     await set_code(page, "from drone import *\nschritte = 0\nwhile schritte < 7:\n    move()\n    schritte = schritte + 1\n")
     await page.click("#run-btn")
@@ -432,6 +432,12 @@ async def offline(browser, base):
       return (await Promise.race([answer, wait(60000)])) || "keine Antwort";
     }""")
     check("Service Worker lädt alle Dateien für den Offline-Start", ready == "OFFLINE_READY, fehlend: 0", ready)
+    check("Erster Besuch meldet keine neue Fassung", await page.query_selector(".update-notice") is None)
+    await page.evaluate("() => { for (let i = 0; i < 2; i++) navigator.serviceWorker.dispatchEvent(new Event('controllerchange')); }")
+    check("Neue Fassung: genau ein Hinweis mit „Neu laden“", await page.locator(".update-notice .btn-primary").count() == 1)
+    async with page.expect_navigation():
+        await page.click(".update-notice .btn-primary")
+    await wait_idle(page, 60)
     await ctx.set_offline(True)
     try:
         await page.reload()
@@ -442,6 +448,21 @@ async def offline(browser, base):
         ok = False
         ready = str(e)
     check("App und Python laufen ohne Netz", ok, ready)
+    await ctx.close()
+
+    # Nur einmal kurz da gewesen, nichts vorbereitet: Aufgabe und Editor sind trotzdem da
+    ctx = await new_context(browser, viewport={"width": 1280, "height": 800})
+    page = await ctx.new_page()
+    await page.goto(base + "/")
+    await page.evaluate("navigator.serviceWorker.ready.then(() => true)")
+    await ctx.set_offline(True)
+    await page.reload()
+    try:
+        await page.wait_for_selector(".CodeMirror", timeout=10000)
+        ok = bool((await page.inner_text("#lesson-pane h1")).strip())
+    except Exception:
+        ok = False
+    check("Zweiter Start ohne Netz: Aufgabe und Editor sind da", ok)
     await ctx.close()
 
 
@@ -564,6 +585,15 @@ async def broken_network(browser, base):
     check("Fehlende App-Datei beim Start: „Neu laden“ statt ewigem Startbild", ok)
     await ctx.close()
 
+    ctx, page = await start("**/lib-codemirror.js", lambda route: route.abort("failed"))
+    try:
+        await page.wait_for_selector("#boot button", timeout=5000)
+        ok = True
+    except Exception:
+        ok = False
+    check("Fehlender Editor beim Start: „Neu laden“ statt ewigem Startbild", ok)
+    await ctx.close()
+
 
 PROGRESS = "pyquest.progress.v2"
 
@@ -631,10 +661,30 @@ async def saving(browser, base):
     check("Kein Speicher-Hinweis im Normalfall", await page.query_selector(".save-warning") is None)
     await page.evaluate("() => { window.realSet = Storage.prototype.setItem; Storage.prototype.setItem = () => { throw new Error('voll'); }; }")
     await run(page, "print(1)\n")
-    check("Gescheitertes Speichern wird angezeigt", await page.is_visible(".save-warning [data-export]"))
+    check("Gescheitertes Speichern wird angezeigt", await page.is_visible(".save-warning .btn"))
     await page.evaluate("() => { Storage.prototype.setItem = window.realSet; }")
     await run(page, "print(2)\n")
     check("Hinweis verschwindet, sobald Speichern wieder klappt", await page.query_selector(".save-warning") is None)
+    # Unlesbarer Stand: sagen und aufheben
+    await page.goto(base + "/impressum.html")
+    await page.evaluate("(k) => localStorage.setItem(k, '{kaputt')", PROGRESS)
+    await page.goto(base + "/")
+    await wait_idle(page, 60)
+    check("Unlesbarer Fortschritt wird gemeldet und aufgehoben", await page.is_visible(".save-warning .btn")
+          and await page.evaluate("localStorage.getItem('pyquest.progress.broken')") == "{kaputt")
+    await ctx.close()
+
+    # iPhone in Safari: einmaliger Hinweis nach der ersten geschafften Lektion
+    ctx = await new_context(browser, viewport={"width": 390, "height": 844},
+                            user_agent="Mozilla/5.0 (iPhone; CPU iPhone OS 18_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.5 Mobile/15E148 Safari/604.1")
+    page = await open_app(ctx, base, "s1-l1")
+    seen = []
+    for lesson, code in (("s1-l1", 'print("Moin")\n'), ("s1-l2", "zahl = 7\nprint(zahl)\n")):
+        await page.click("#tab-code")
+        await run(page, code)
+        seen.append("Home-Bildschirm" in await console_text(page))
+        await page.click(".result-card.ok .btn-primary")
+    check("iPhone: Hinweis auf den Home-Bildschirm genau einmal", seen == [True, False], str(seen))
     await ctx.close()
 
 
@@ -685,6 +735,105 @@ async def layout(browser, base, shots):
     await ctx.close()
 
 
+ACTIVE = "(document.activeElement && (document.activeElement.id || document.activeElement.className)) || ''"
+
+
+async def keyboard(browser, base):
+    """Bedienung mit Tastatur und Screenreader: Sprunglink, Schublade, Menü, Reiter, Tour, Beschriftungen."""
+    ctx = await new_context(browser, viewport={"width": 1080, "height": 810})
+    page = await open_app(ctx, base, "s1-l1")
+    active = lambda: page.evaluate(ACTIVE)
+    inside = lambda sel: page.evaluate("(s) => !!document.activeElement.closest(s)", sel)
+    check("iPad quer: Lernpfad ist eingeklappt, die Erklärung hat Platz",
+          await page.is_visible("#menu-btn") and await page.evaluate("document.querySelector('.lesson-body').clientWidth") >= 360)
+    await page.evaluate("document.querySelector('#skip-link').focus()")
+    await page.keyboard.press("Enter")
+    check("Sprunglink führt zur Aufgabe", await active() == "lesson-pane" and "#" not in page.url, await active())
+    check("Startbild ist danach auch für Screenreader weg", await page.evaluate(
+        "new Promise((r) => setTimeout(() => r(getComputedStyle(document.querySelector('#boot')).visibility), 400))") == "hidden")
+
+    await page.focus("#lang-btn")
+    await page.keyboard.press("Enter")
+    opened = await page.is_visible("#lang-menu")
+    for _ in range(7):
+        await page.keyboard.press("Tab")
+    check("Sprachmenü schließt, wenn Tab es verlässt", opened and not await page.is_visible("#lang-menu"))
+
+    # Tour: Tab bleibt in der Karte, danach geht der Fokus zurück
+    await page.focus("#help-btn")
+    await page.keyboard.press("Enter")
+    await page.wait_for_selector(".tour-card .btn-primary")
+    await asyncio.sleep(0.2)
+    stays = []
+    for key in ("Tab", "Tab", "Tab", "Shift+Tab", "Shift+Tab"):
+        await page.keyboard.press(key)
+        stays.append(await inside(".tour-card"))
+    await page.keyboard.press("Escape")
+    check("Tour hält den Fokus und gibt ihn zurück", all(stays) and await active() == "help-btn", f"{stays} {await active()}")
+    await page.evaluate("localStorage.removeItem('pyquest.onboarded.v1')")
+    await page.reload()
+    await page.wait_for_selector("[data-tour]")
+    await page.click("[data-tour]")
+    await page.wait_for_selector(".tour-card .btn-primary")
+    await page.keyboard.press("Escape")
+    check("Tour aus dem Willkommensdialog: Fokus landet auf dem Hilfe-Knopf", await active() == "help-btn", await active())
+    await wait_idle(page, 60)
+
+    # Teilen ohne Zwischenablage: Das Link-Feld hat einen Namen
+    await page.evaluate("() => { Object.defineProperty(navigator, 'clipboard', { value: { writeText: () => Promise.reject(new Error('nein')) } }); }")
+    await page.click("#share-btn")
+    label = await page.get_attribute(".share-link", "aria-label")
+    check("Teilen: Link-Feld ist beschriftet", bool(label), str(label))
+    await page.keyboard.press("Escape")
+    await ctx.close()
+
+    ctx = await new_context(browser, viewport={"width": 390, "height": 844})
+    page = await open_app(ctx, base, "s1-l1")
+    check("Handy: geschlossener Lernpfad ist mit Tab nicht erreichbar", await page.evaluate("document.querySelector('#sidebar').inert"))
+    await page.focus("#menu-btn")
+    await page.keyboard.press("Enter")
+    leaks = 0
+    for _ in range(70):
+        await page.keyboard.press("Tab")
+        leaks += await inside("#workspace")
+    check("Handy: offener Lernpfad lässt Tab nicht in die verdeckte Lektion", leaks == 0, str(leaks))
+    await page.keyboard.press("Escape")
+    check("Handy: Esc schließt den Lernpfad, Fokus auf dem Menü-Knopf",
+          await active() == "menu-btn" and not await page.evaluate("document.querySelector('#workspace').inert"), await active())
+    await page.focus("#tab-task")
+    await page.keyboard.press("ArrowRight")
+    check("Handy: Pfeiltaste wechselt den Reiter", await active() == "tab-code" and await page.is_visible("#editor-col")
+          and await page.get_attribute("#editor-col", "role") == "tabpanel", await active())
+    await ctx.close()
+
+
+async def explaining(browser, base):
+    """Hinweise auf stille Stolperstellen, Zeichengrenze, Einzahl und Bildbeschriftungen."""
+    ctx = await new_context(browser, viewport={"width": 1280, "height": 800})
+    page = await open_app(ctx, base, "sandbox")
+    await run(page, "preis = 2,50\nprint(preis)\n")
+    txt = await console_text(page)
+    check("Kommazahl mit Komma: Hinweis nennt die Schreibweise mit Punkt", "Zeile 1" in txt and "2.50" in txt, txt[:200])
+    await run(page, "team = [2, 1]\nteam.sort\nprint(team)\nprint(1 / 0)\n")
+    txt = await console_text(page)
+    check("Fehlende Klammern: Hinweis steht vor der Fehlererklärung",
+          "team.sort()" in txt and txt.index("team.sort()") < txt.index("ZeroDivisionError"), txt[:300])
+    await run(page, 'print("ab" * 5000000)\n')
+    txt = await console_text(page)
+    check("Zeichengrenze: Anfang der Ausgabe und passende Erklärung", "abab" in txt and "400.000 Zeichen" in txt, txt[-300:])
+    await run(page, 'from station import note, pixel\nnote("C4", 0.25)\npixel(1, 1, "red")\npixel(2, 1, "red")\n')
+    await asyncio.sleep(0.6)
+    txt = await console_text(page)
+    check("Ein Ton heißt „1 Ton“", "1 Ton " in txt or "einen Ton" in txt, txt)
+    label = await page.get_attribute(".stage-screen", "aria-label")
+    check("Bildschirm sagt, wie viele Punkte leuchten", "2 von 256" in label, label)
+    await run(page, "from drone import *\nmove()\nturn_left()\n")
+    await asyncio.sleep(0.8)
+    label = await page.get_attribute(".stage-world", "aria-label")
+    check("Eisfeld nennt Lage und Blickrichtung von Lumo", "Lumo: " in label and "nach oben" in label, label)
+    await ctx.close()
+
+
 async def languages(browser, base):
     """Je Sprache: Start-Code scheitert, Musterlösung über den Lösungs-Knopf besteht."""
     await asyncio.gather(*(language(browser, base, lang) for lang in ["de", "en", "fr", "it", "tr", "es"]))
@@ -699,7 +848,7 @@ async def language(browser, base, lang):
         f"localStorage.setItem('pyquest.onboarded.v1','1'); localStorage.setItem('pyquest.lang','{lang}');"
     )
     await page.goto(base + "/")
-    await page.wait_for_selector("#boot.hide", timeout=20000)
+    await page.wait_for_selector("#boot.hide", state="attached", timeout=20000)
     await wait_idle(page, 60)
     ok = await page.evaluate("document.documentElement.lang") == lang
     await run(page)
@@ -709,6 +858,15 @@ async def language(browser, base, lang):
     await run(page)
     ok = ok and await page.query_selector(".result-card.ok") is not None
     check(f"Sprache {lang}: Start-Code scheitert, Musterlösung besteht", ok and not errors, "; ".join(errors[:2]))
+    # Kopfzeile: Alle Knöpfe bleiben im Fenster, auch mit „App installieren“
+    await page.evaluate("() => { document.querySelector('#install-btn').hidden = false; }")
+    wide = []
+    for w in (320, 381, 390, 481, 601, 801, 961):
+        await page.set_viewport_size({"width": w, "height": 800})
+        right = await page.evaluate("Math.max(...[...document.querySelector('.header').children].map((e) => e.getBoundingClientRect().right))")
+        if right > w:
+            wide.append(f"{w}: +{right - w:.0f}")
+    check(f"Sprache {lang}: Kopfzeile passt auf jede Breite", not wide, ", ".join(wide))
     await ctx.close()
 
 
@@ -752,6 +910,8 @@ async def main():
                 layout(browser, base, args.shots),
                 broken_network(browser, base),
                 pictures(browser, base, args.shots),
+                keyboard(browser, base),
+                explaining(browser, base),
             ]
             if args.browser == "chromium":
                 sections.append(offline(browser, base))
@@ -761,7 +921,9 @@ async def main():
                     if s not in wanted:
                         s.close()
                 first, sections = wanted, []
-            for group in (first, sections):
+            # WebKit lädt Seiten nicht mehr, wenn alle Abschnitte zugleich Fenster öffnen: dort in zwei Gruppen
+            half = len(sections) // 2 if args.browser == "webkit" else len(sections)
+            for group in (first, sections[:half], sections[half:]):
                 for outcome in await asyncio.gather(*group, return_exceptions=True):
                     if isinstance(outcome, BaseException):
                         check("Abschnitt läuft bis zum Ende", False, f"{type(outcome).__name__}: {outcome}")

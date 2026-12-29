@@ -37,8 +37,8 @@ Diplom). Sechs Sprachen, offline-fähig (PWA), Open-Source-tauglich.
 3. **Dark ist Standard**, Light-Theme über `:root[data-theme="light"]`. Header, Werkzeugleiste
    und Konsole bleiben in beiden Themes dunkel (deshalb dort feste Farbwerte statt Tokens).
 4. **Editor = CodeMirror 5** (Token-Klassen `.cm-keyword` usw.; Fehlerzeile `.cm-error-line`, genaue Fehlerstelle `.cm-error-spot`).
-5. **Responsiv 320–1600 px**: Desktop drei Bereiche; ≤960 px Sidebar als Drawer und Tabs
-   „Aufgabe | Code“; ≤600 px Icon-Toolbar (Ausführen bleibt beschriftet). Kein horizontaler
+5. **Responsiv 320–1600 px**: Desktop drei Bereiche; ≤1200 px Sidebar als Drawer, ≤960 px dazu
+   Tabs „Aufgabe | Code“; ≤600 px Icon-Toolbar (Ausführen bleibt beschriftet). Kein horizontaler
    Overflow. Mobile: `100dvh`, Safe-Area-Ränder, 16 px Schrift in Eingaben (kein iOS-Zoom).
 6. **Barrierefreiheit**: sichtbarer `:focus-visible`-Ring, Dialoge mit Fokusführung (Tab bleibt
    im Dialog, Escape schließt), `aria-live` für Konsole und Hinweise, `prefers-reduced-motion`.

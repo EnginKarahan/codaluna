@@ -16,6 +16,8 @@ import { need, rules as R, numbers, hasNumber, py } from "../lib/check-kit.js";
 
 const W = (map, dir = "E") => ({ map, dir });
 const T = (r, i = 0) => r.tests[i] || { ok: false, lines: [], out: "", value: null, drone: null };
+// Kommt Lumo auch in den versteckten Welten an, ist der Weg dorthin frei: Dann fehlt kein else und kein eigenes def.
+const solved = (r) => R.goal(r)[0] && R.worlds(r)[0];
 const firstNumbers = (ls) => ls.map((l) => (numbers(l).length ? numbers(l)[0] : null));
 
 // Eisfelder der Missionen
@@ -417,7 +419,7 @@ else:
         xp: 45,
         world: W(["#######", "#.....#", "#.###.#", "#..G#.#", "#####.#", "#D....#", "#######"]),
         tests: [{ world: W(["#########", "#.......#", "#.#####.#", "#...G##.#", "#######.#", "#D......#", "#########"]) }],
-        check: (r) => need(R.whileLoop(r), R.elseBlock(r), R.goal(r), R.worlds(r)),
+        check: (r) => need(R.whileLoop(r), [r.ast.elses > 0 || solved(r), "fb.needElse"], R.goal(r), R.worlds(r)),
       },
       {
         id: "d-7",
@@ -564,7 +566,7 @@ immer nur der Plan.</p>`,
           need(
             R.forLoop(r),
             [r.ast.forIters.includes("Name") || r.ast.forIters.includes("List"), "loopOverPlan"],
-            R.elif(r),
+            [r.ast.elifs > 0 || (r.node("If") >= 3 && R.goal(r)[0]), "fb.needElif"], // drei einzelne if gehen auch
             [["move", "turn_left", "turn_right"].every((n) => (r.ast.callsInLoop[n] || 0) > 0), "allCommands"],
             R.goal(r)
           ),
@@ -626,7 +628,7 @@ Schleife, Lumo fliegt ein Feld, und der nächste Schritt beginnt.</p>`,
         xp: 60,
         world: LABYRINTH_A,
         tests: [{ world: LABYRINTH_B }, { world: LABYRINTH_C }],
-        check: (r) => need(R.def(r), R.whileLoop(r), R.goal(r), R.worlds(r)),
+        check: (r) => need([r.node("FunctionDef") > 0 || solved(r), "fb.needDef"], R.whileLoop(r), R.goal(r), R.worlds(r)),
       },
     ],
   },

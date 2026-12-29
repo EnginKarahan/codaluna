@@ -76,16 +76,19 @@ for (const lesson of lessons) {
   }
 
   const starter = lesson.starterCode;
-  (c.right || []).forEach((code, i) => {
-    const r = evaluate(lesson, code, { starter, inputs });
+  // Ein Eintrag ist der Code oder { code, inputs }, wenn er eigene Eingaben braucht
+  (c.right || []).forEach((entry, i) => {
+    const { code, inputs: own } = typeof entry === "string" ? { code: entry } : entry;
+    const r = evaluate(lesson, code, { starter, inputs: own || inputs });
     report(r.status === "pass", `${lesson.id} richtige Variante ${i + 1}`, r.status, "pass", r.detail);
   });
   (c.wrong || []).forEach((w, i) => {
     const r = evaluate(lesson, w.code, { starter, inputs });
     report(r.status === w.expect, `${lesson.id} falsche Variante ${i + 1}`, r.status, w.expect, r.detail);
   });
-  (c.expertRight || []).forEach((code, i) => {
-    const r = evaluate(lesson, code, { starter, inputs: expertInputs, expert: true });
+  (c.expertRight || []).forEach((entry, i) => {
+    const { code, inputs: own } = typeof entry === "string" ? { code: entry } : entry;
+    const r = evaluate(lesson, code, { starter, inputs: own || expertInputs, expert: true });
     report(r.status === "pass", `${lesson.id} Bonus richtig ${i + 1}`, r.status, "pass", r.detail);
   });
   (c.expertWrong || []).forEach((w, i) => {

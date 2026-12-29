@@ -18,8 +18,10 @@ import builtins
 import io
 import json
 import linecache
+import math
 import random
 import re
+import string
 import sys
 import time
 import traceback
@@ -32,6 +34,21 @@ except ImportError:  # pragma: no cover - Testsuite
     pqjs = None
 
 FILENAME = "main.py"
+
+# Lernprogramme können Module und eingebaute Funktionen überschreiben (random.randint = 3, builtins.len = 5).
+# Damit das den nächsten Lauf nicht stört, merkt sich die Laufzeit den Zustand beim Start und stellt ihn
+# nach jedem Lauf wieder her. Diese Datei selbst arbeitet mit eigenen Verweisen auf die Originale.
+_ORIGINALS = [(mod, dict(vars(mod))) for mod in (builtins, random, math, time, string, json, re)]
+globals().update({name: value for name, value in vars(builtins).items() if not name.startswith("_")})
+
+
+def _reset_modules():
+    for mod, original in _ORIGINALS:
+        now = vars(mod)
+        for name in [n for n in now if n not in original]:
+            del now[name]
+        now.update(original)
+
 
 if pqjs is not None:
     import signal
@@ -60,6 +77,7 @@ TEST_LIMIT_CHARS = 100000
 MAIN_LIMIT_EVENTS = 100000
 TEST_LIMIT_EVENTS = 20000
 TRACK_LIMIT = 800  # höchstens so viele Bühnen-Ereignisse je Prüflauf aufheben (nur Drohne)
+LIMIT_HEAD = 2000  # so viel vom Text, der eine Grenze sprengt, ist noch zu sehen
 TEST_TIME = 2.0
 TEST_MAX_INPUTS = 200
 
@@ -490,7 +508,7 @@ class Session:
         self.prompts = []
         self.inputs = []
         self.chunks = [""]  # Ausgabe zwischen den input()-Aufrufen
-        self.over = False
+        self.over = None  # überschrittene Grenze: "lines" oder "chars"
         self.station = None  # Zustand des Moduls "station" in diesem Lauf
         self.drone = None  # Zustand des Moduls "drone" in diesem Lauf
         self.world = None  # Eisfeld dieser Mission (None = Spielplatz-Eisfeld)
@@ -510,14 +528,19 @@ class Session:
             raise OutputLimit()
         self.chars += len(text)
         self.lines += text.count("\n")
-        if self.chars > self.limit_chars or self.lines > self.limit_lines:
-            self.over = True
-            raise OutputLimit()
+        if self.chars > self.limit_chars:
+            self.over = "chars"
+        elif self.lines > self.limit_lines:
+            self.over = "lines"
+        if self.over:
+            text = text[:LIMIT_HEAD]
         self.parts.append((kind, text))
         if kind == "o":
             self.chunks[-1] += text
         if self.forward:
             pqjs.out(kind, text)
+        if self.over:
+            raise OutputLimit()
 
     def flush(self):
         if self.forward:
@@ -742,7 +765,7 @@ def _execute(code, session, input_fn, sleep_fn, tracer=None, after=None):
         except SystemExit as exc:
             result = {"ok": True, "exit": _exit_info(session, exc)}
         except OutputLimit:
-            result = {"ok": False, "limit": "output"}
+            result = {"ok": False, "limit": "output", "by": session.over}
         except InputsExhausted:
             result = {"ok": False, "exhausted": True}
         except TestTimeout:
@@ -750,9 +773,11 @@ def _execute(code, session, input_fn, sleep_fn, tracer=None, after=None):
         except KeyboardInterrupt:
             result = {"ok": False, "stopped": True}
         except BaseException as exc:  # noqa: B902 - alles soll freundlich erklärt werden
+            _reset_modules()  # die Beschreibung des Fehlers braucht heile eingebaute Funktionen
             result = {"ok": False, "error": error_info(exc)}
         if after is not None and result.get("ok"):
             after(result, ns)
+    _reset_modules()
     return result
 
 
@@ -781,6 +806,7 @@ def _summary(result, session):
 def run_main(code, world_json=None):
     """Interaktiver Lauf: Ausgabe live an die Konsole, input() fragt die Nutzerin.
     world_json: Eisfeld der Mission für das Modul "drone" (sonst das Spielplatz-Eisfeld)."""
+    _reset_modules()  # falls ein Stop das Aufräumen nach dem vorigen Lauf unterbrochen hat
     session = Session(True, MAIN_LIMIT_LINES, MAIN_LIMIT_CHARS, MAIN_LIMIT_EVENTS)
     session.world = json.loads(world_json) if world_json else None
 
@@ -938,6 +964,7 @@ def run_scripted(code, spec):
 
     Ohne inputs und fill rechnet die Aufgabe nicht mit Eingaben. Fragt ein Programm trotzdem
     danach, bekommt es "7" (geht als Text und als Zahl), statt an der Prüfung zu scheitern."""
+    _reset_modules()
     session = Session(False, TEST_LIMIT_LINES, TEST_LIMIT_CHARS, TEST_LIMIT_EVENTS)
     session.world = spec.get("world")
     queue = [str(x) for x in spec.get("inputs", [])]
@@ -1016,6 +1043,90 @@ def verify(code, tests_json):
 # Code-Analyse (sprachneutral, ignoriert Kommentare und Strings)
 # --------------------------------------------------------------------------
 
+# Befehle, die nur mit Klammern etwas tun. Stehen sie ohne da, meldet Python keinen Fehler.
+_COMMANDS = {
+    "print", "input",
+    "move", "turn_left", "collect", "front_clear", "on_crystal", "at_goal",
+    "pixel", "fill", "clear", "screen", "note", "drum", "rest", "tempo",
+}
+_METHODS = {"sort", "reverse", "append", "pop", "clear", "copy", "lower", "upper", "strip", "shuffle", "seed", "randint"}
+
+
+def _first_number(node):
+    """Beginnt der Ausdruck mit einer ganzen Zahl? (5 in „5 * 2“)"""
+    while isinstance(node, ast.BinOp):
+        node = node.left
+    is_int = isinstance(node, ast.Constant) and type(node.value) is int
+    return node if is_int else None
+
+
+def _decimal_comma(code_lines, items):
+    """„2,50“ ohne Leerzeichen: gemeint ist wohl eine Kommazahl. Liefert (Zeile, "2.50") oder None."""
+    if len(items) != 2:
+        return None
+    a = items[0] if _first_number(items[0]) is items[0] else None
+    b = _first_number(items[1])
+    if a is None or b is None or a.lineno != b.lineno or b.col_offset != a.end_col_offset + 1:
+        return None
+    raw = code_lines[a.lineno - 1].encode("utf-8")  # Spalten zählt Python in Bytes
+    return a.lineno, raw[a.col_offset:b.end_col_offset].decode("utf-8").replace(",", ".")
+
+
+def _find_notes(tree, code):
+    """Stille Stolperstellen: Python läuft ohne Fehler, meint aber etwas anderes.
+    [{"key": "decimalComma" | "noCall", "line": n, "text": "2.50" | "team.sort"}]"""
+    code_lines = code.splitlines()
+    stored = {n.id for n in ast.walk(tree) if isinstance(n, ast.Name) and isinstance(n.ctx, ast.Store)}
+    stored |= {n.arg for n in ast.walk(tree) if isinstance(n, ast.arg)}
+    defs = {n.name for n in ast.walk(tree) if isinstance(n, ast.FunctionDef)}
+    commands = (_COMMANDS | defs) - stored
+    modules = {a.asname or a.name for n in ast.walk(tree) if isinstance(n, ast.Import) for a in n.names}
+    notes = []
+
+    def no_call(node, methods=True):
+        if isinstance(node, ast.Name):
+            hit = node.id in commands
+        else:
+            hit = methods and isinstance(node, ast.Attribute) and node.attr in _METHODS
+        if hit:
+            notes.append({"key": "noCall", "line": node.lineno, "text": ast.unparse(node)})
+
+    def condition(node):
+        if isinstance(node, ast.BoolOp):
+            parts = node.values
+        elif isinstance(node, ast.UnaryOp):
+            parts = [node.operand]
+        elif isinstance(node, ast.Compare):
+            parts = [node.left, *node.comparators]
+        else:
+            no_call(node)
+            return
+        for part in parts:
+            condition(part)
+
+    for node in ast.walk(tree):
+        found = None
+        if isinstance(node, ast.Expr):
+            no_call(node.value)
+        elif isinstance(node, (ast.If, ast.While)):
+            condition(node.test)
+        elif isinstance(node, ast.Assign):
+            value = node.value
+            if isinstance(value, ast.Tuple) and isinstance(node.targets[0], ast.Name):
+                # Klammern sind Absicht: punkt = (2,5)
+                if value.elts and value.col_offset == value.elts[0].col_offset:
+                    found = _decimal_comma(code_lines, value.elts)
+            elif isinstance(value, ast.Name) and value.id == "input":
+                no_call(value)
+            elif isinstance(value, ast.Attribute) and isinstance(value.value, ast.Name) and value.value.id in modules:
+                no_call(value)
+        elif isinstance(node, ast.Call) and isinstance(node.func, ast.Name) and node.func.id == "print":
+            found = _decimal_comma(code_lines, node.args)
+        if found:
+            notes.append({"key": "decimalComma", "line": found[0], "text": found[1]})
+    return sorted(notes, key=lambda n: n["line"])[:3]
+
+
 class _Analyzer(ast.NodeVisitor):
     def __init__(self):
         self.nodes = {}
@@ -1025,6 +1136,7 @@ class _Analyzer(ast.NodeVisitor):
         self.imports = set()
         self.defs = []
         self.compares = 0
+        self.compare_kinds = set()
         self.elifs = 0
         self.elses = 0
         self.depth = 0
@@ -1043,6 +1155,7 @@ class _Analyzer(ast.NodeVisitor):
         self.str_assigns = {}
         self.ops_with_names = {}
         self.for_iters = []
+        self.range_lens = []
         self.list_dicts = 0
 
     @staticmethod
@@ -1063,6 +1176,12 @@ class _Analyzer(ast.NodeVisitor):
     def visit_For(self, node):
         self._count(node)
         self.for_iters.append(type(node.iter).__name__)
+        it = node.iter
+        if isinstance(it, ast.Call) and isinstance(it.func, ast.Name) and it.func.id == "range":
+            try:
+                self.range_lens.append(len(range(*[ast.literal_eval(a) for a in it.args])))
+            except (ValueError, TypeError, OverflowError):  # range(n): Länge erst beim Laufen bekannt
+                self.range_lens.append(None)
         self.visit(node.target)
         self.visit(node.iter)
         self._enter()
@@ -1105,6 +1224,7 @@ class _Analyzer(ast.NodeVisitor):
 
     def visit_Compare(self, node):
         self.compares += len(node.ops)
+        self.compare_kinds.add(ast.dump(node))
         self.generic_visit(node)
 
     def visit_AugAssign(self, node):
@@ -1185,6 +1305,7 @@ class _Analyzer(ast.NodeVisitor):
             "defs": self.defs,
             "userCalls": sum(self.calls.get(n, 0) for n in names),
             "compares": self.compares,
+            "compareKinds": len(self.compare_kinds),
             "elifs": self.elifs,
             "elses": self.elses,
             "loopDepth": self.max_depth,
@@ -1202,6 +1323,7 @@ class _Analyzer(ast.NodeVisitor):
             "strAssigns": self.str_assigns,
             "opsWithNames": self.ops_with_names,
             "forIters": self.for_iters,
+            "rangeLens": self.range_lens,
             "listDicts": self.list_dicts,
         }
 
@@ -1226,6 +1348,7 @@ def analyze(code, starter=None):
     info = visitor.result()
     info["syntax"] = True
     info["unchanged"] = _same_program(tree, starter)
+    info["notes"] = _find_notes(tree, code)
     info["codeLines"] = sum(
         1 for line in code.splitlines() if line.strip() and not line.strip().startswith("#")
     )

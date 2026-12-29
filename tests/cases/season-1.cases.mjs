@@ -48,6 +48,7 @@ export default {
   "s1-l2": {
     right: ["lieblingszahl = 7\nprint(lieblingszahl)\n", "zahl = 13\nprint(zahl)\n", "lieblingszahl = 3.14\nprint(lieblingszahl)\n"],
     wrong: [
+      { code: "lieblingszahl = \"7\"\nprint(lieblingszahl)\n", expect: "needNumber" }, // Zahl als Text in Anführungszeichen
       { code: "lieblingszahl = 0\n# Setz deine Lieblingszahl ein und gib sie aus\n", expect: "fb.needPrint" },
       { code: 'lieblingszahl = 42\nprint("lieblingszahl")\n', expect: "printName" },
       { code: "lieblingszahl = 42\nprint(42)\n", expect: "printName" },
@@ -87,6 +88,7 @@ export default {
 
   "s1-l4": {
     right: [
+      "tier = \"Katze\"\nort = \"Mond\"\nprint(f\"Eine {tier} ...\")\nprint(f\"... auf dem {ort}!\")\n", // zwei print mit je einem Feld
       'tier = "Hund"\nort = "Paris"\nprint(f"Der {tier} fliegt nach {ort}.")\n',
       'tier = "Katze"\nort = "Mond"\nsatz = f"{tier} auf dem {ort}"\nprint(satz)\n',
     ],
@@ -112,7 +114,9 @@ export default {
       { code: 'print("Hallo Mia")\n', expect: "fb.needInput" },
       { code: 'name = input("Wie heißt du? ")\nprint("Hallo" + Name)\n', expect: "error:NameError" },
     ],
-    expertRight: ['ort = input("Ort? ")\nwer = input("Wer? ")\nprint(f"{wer} wohnt in {ort}.")\n'],
+    expertRight: [
+      { code: "name = input(\"Name? \")\nalter = int(input(\"Alter? \"))\nprint(f\"{name} ist {alter} Jahre alt.\")\n", inputs: ["Mia","12"] }, // Name und Alter als Zahl
+      'ort = input("Ort? ")\nwer = input("Wer? ")\nprint(f"{wer} wohnt in {ort}.")\n'],
     expertWrong: [
       { code: 'name = input("Name: ")\nprint(f"{name}!")\n', expect: "fb.needInputs" },
       { code: 'a = input("Name: ")\nb = input("Ort: ")\nprint("Hallo " + a + " aus " + b)\n', expect: "fb.needFString" },
@@ -122,6 +126,7 @@ export default {
   "s1-boss1": {
     inputs: ["Ada", "Schach", "Igel", "Blau"],
     right: [
+      { code: "name = input(\"Name: \")\nhobby = input(\"Lieblingshobby: \")\nalter = int(input(\"Alter: \"))\nprint(f\"{name} ({alter}) mag {hobby}\")\n", inputs: ["Ada","Schach","12"] }, // dritte Frage ist das Alter als Zahl
       'a = input("Name: ")\nb = input("Hobby: ")\nc = input("Tier: ")\nprint(f"{a} mag {b} und {c}.")\n',
       py`
         name = input("Name: ")
@@ -132,6 +137,7 @@ export default {
       `,
     ],
     wrong: [
+      { code: "name = input(\"Name: \")\nhobby = input(\"Lieblingshobby: \")\ntier = input(\"Tier: \")\nprint(f\"Ada mag Schach und Igel {1}\")\n", expect: "allAnswers" }, // Antworten fest hineingeschrieben
       {
         code: 'name = input("Name: ")\nhobby = input("Lieblingshobby: ")\n# Frag noch etwas ab und gib einen Steckbrief mit f-Strings aus\n',
         expect: "fb.needInputs",
@@ -144,6 +150,10 @@ export default {
         code: 'a = input("Name: ")\nb = input("Hobby: ")\nc = input("Tier: ")\nprint(f"{a} {b} {c}")\n',
         expect: "frame",
       },
+    ],
+    expertRight: [
+      "name = input(\"Name: \")\nhobby = input(\"Lieblingshobby: \")\ntier = input(\"Tier: \")\nprint(\"🚀\" * 12)\nprint(f\"{name} | {hobby} | {tier}\")\nprint(\"🚀\" * 12)\n", // Linie aus Raketen-Emoji
+      "name = input(\"Name: \")\nhobby = input(\"Lieblingshobby: \")\ntier = input(\"Tier: \")\nprint(\"=-\" * 10)\nprint(f\"{name} | {hobby} | {tier}\")\nprint(\"=-\" * 10)\n", // Linie aus zwei Zeichen
     ],
   },
 
@@ -242,6 +252,7 @@ export default {
   "s2-l2": {
     right: ["print(3 < 1)\nprint(2 != 3)\nprint(4 >= 4)\n", 'a = 5\nprint(a > 2, a < 2)\nprint(a == 5)\n'],
     wrong: [
+      { code: "print(5 == 6)\nprint(5 == 6)\nprint(5 == 6)\n", expect: "sameCompare" }, // dreimal derselbe Vergleich
       { code: "# Lass Python mindestens drei Vergleiche prüfen\nprint(10 > 3)\n", expect: "threeCompares" },
       { code: "print(True)\nprint(False)\nprint(True)\n", expect: "threeCompares" },
       { code: "print(1 < 2)\nprint(2 < 3)\nprint(3 < 4)\n", expect: "needFalse" },
@@ -253,8 +264,13 @@ export default {
   },
 
   "s2-l3": {
-    right: ["import random\nprint(random.randint(1, 6))\n", 'import random\nwurf = random.randint(1, 6)\nprint(f"Gewürfelt: {wurf}")\n'],
+    right: [
+      "from random import randint\nprint(randint(1, 6))\n", // from random import randint
+      "import random\nprint(random.randint(1, 6))\n", 'import random\nwurf = random.randint(1, 6)\nprint(f"Gewürfelt: {wurf}")\n'],
     wrong: [
+      { code: "import random\nprint(random.randint(1, 5))\n", expect: "exact16" }, // Würfel von 1 bis 5
+      { code: "import random\nprint(random.randint(0, 6))\n", expect: "range16" }, // Würfel von 0 bis 6
+      { code: "import random\nprint(random.randint(2, 6))\n", expect: "exact16" }, // Würfel von 2 bis 6
       { code: "import random\n# Würfle eine Zahl von 1 bis 6 und gib sie aus\n", expect: "useRandint" },
       { code: "import random\nprint(4)\n", expect: "useRandint" },
       { code: "import random\nprint(random.randint(1, 20))\n", expect: "range16" },
@@ -277,6 +293,7 @@ export default {
       'import station\nfor ton in range(3):\n    station.note("do4")\n    station.note("mi4", 0.5)\n',
     ],
     wrong: [
+      { code: "from station import drum, note\nfor i in range(1):\n    drum(\"kick\")\n    drum(\"snare\")\n    drum(\"kick\")\n", expect: "threeTimes" }, // Schleife läuft nur einmal, drei Befehle darin
       { code: 'from station import drum, note\n\n# Bau deinen Beat mit einer for-Schleife\ndrum("kick")\n', expect: "fb.needFor" },
       { code: 'print("Bum")\nprint("Bum")\nprint("Bum")\n', expect: "fb.needFor" },
       { code: 'from station import drum\ndrum("kick")\ndrum("kick")\ndrum("kick")\n', expect: "fb.needFor" },
@@ -293,7 +310,10 @@ export default {
   },
 
   "s2-l5": {
-    right: ['for i in range(1, 8):\n    print("#" * i)\n', 'for i in range(5, 0, -1):\n    print("🔷" * i)\n'],
+    right: [
+      "print(\"Mein Muster:\")\nfor i in range(1, 6):\n    print(\"⭐\" * i)\n", // Überschrift vor dem Muster
+      "for i in range(1, 6):\n    print(\" \" * (5 - i) + \"#\" * i)\n", // rechtsbündige Treppe
+      'for i in range(1, 8):\n    print("#" * i)\n', 'for i in range(5, 0, -1):\n    print("🔷" * i)\n'],
     wrong: [
       { code: '# Das Muster ist noch langweilig: Jede Zeile ist gleich lang.\nfor i in range(1, 6):\n    print("⭐" * 3)\n', expect: "grow" },
       { code: 'print("*")\nprint("**")\nprint("***")\n', expect: "fb.needFor" },
@@ -318,6 +338,7 @@ export default {
       'zahl = 10\nwhile zahl > 0:\n    print(f"Noch {zahl} …")\n    zahl = zahl - 1\nprint("Abheben! 🚀")\n',
     ],
     wrong: [
+      { code: "zahl = 10\nwhile zahl >= 0:\n    print(zahl)\n    zahl = zahl - 1\nprint(\"Start! 🚀\")\n", expect: "untilOne" }, // zählt bis 0 herunter
       { code: 'zahl = 10\n# Zähle mit einer while-Schleife von 10 bis 1 herunter\n# und gib danach "Start! 🚀" aus\n', expect: "fb.needWhile" },
       { code: 'for zahl in range(10, 0, -1):\n    print(zahl)\nprint("Start!")\n', expect: "fb.needWhile" },
       { code: 'zahl = 5\nwhile zahl > 0:\n    print(zahl)\n    zahl = zahl - 1\nprint("Start!")\n', expect: "countdown" },
@@ -433,6 +454,7 @@ export default {
       },
     ],
     expertRight: [
+      "import random\ngeheim = random.randint(1, 20)\ntipp = 0\nversuche = 0\n\nwhile tipp != geheim:\n    tipp = int(input(\"Deine Zahl (1-20): \"))\n    versuche += 1\n    if tipp > geheim:\n        print(\"zu hoch\")\n    elif tipp < geheim:\n        print(\"zu tief\")\n\nprint(\"Versuche:\", versuche)\nprint(\"Erwischt! 🎉\")\n", // Anzahl in eigener Zeile vor dem Erwischt
       py`
         import random
         geheim = random.randint(1, 20)
@@ -489,6 +511,7 @@ export default {
       'team = ["Mia", "Can", "Ida"]\nprint("Mein Team:", team)\nprint("Erster:", team[0])\n',
       'team = ["Mia", "Can", "Ida"]\nprint(f"Team: {team}")\nprint(f"Ganz vorne: {team[0]}!")\n'],
     wrong: [
+      { code: "team = [\"Mia\", \"Ole\", \"Aylin\"]\nprint(team)\nprint(\"Mia\")\n", expect: "printFirst" }, // ersten Eintrag fest hingeschrieben
       { code: "# Erstelle eine Liste mit mindestens 3 Dingen\n# Gib die Liste aus und danach den ersten Eintrag\n", expect: "fb.needList" },
       { code: 'essen = ["Pizza", "Döner"]\nprint(essen)\nprint(essen[0])\n', expect: "fb.needList" },
       { code: 'essen = ["Pizza", "Döner", "Sushi"]\nprint(essen[0])\n', expect: "printList" },
@@ -504,6 +527,7 @@ export default {
 
   "s3-l2": {
     right: [
+      "team = [\"Yara\", \"Noah\"]\nteam.append(\"Noah\")\nteam.sort()\nprint(team)\n", // Name doppelt hinzugefügt
       'team = ["Yara", "Noah"]\nteam.append("Lena")\nteam.append("Ben")\nteam.sort()\nprint(team)\n',
       'team = ["Yara", "Noah"]\nteam.append("Aylin")\nprint(sorted(team))\n',
     ],
@@ -522,6 +546,7 @@ export default {
   "s3-l3": {
     right: ['songs = ["Intro", "Beat 1", "Finale"]\nfor s in songs:\n    print(s)\n', 'songs = ["A", "B", "C", "D"]\nfor song in songs:\n    print(f"♪ {song}")\n'],
     wrong: [
+      { code: "songs = [\"Intro\", \"Beat 1\", \"Finale\"]\nfor song in songs:\n    print(songs)\n", expect: "eachItem" }, // gibt in der Schleife die ganze Liste aus
       { code: 'songs = ["Intro", "Beat 1", "Finale"]\n# Gib jeden Song einzeln aus\n', expect: "fb.needFor" },
       { code: 'songs = ["Intro", "Beat 1", "Finale"]\nprint(songs)\n', expect: "fb.needFor" },
       { code: 'songs = ["Intro", "Beat 1", "Finale"]\nfor song in songs:\n    pass\nprint(song)\n', expect: "printInLoop" },
@@ -538,6 +563,7 @@ export default {
       'def begruesse(name):\n    print("Willkommen an Bord,", name)\n\nbegruesse("Ada")\nbegruesse("Bo")\n',
     ],
     wrong: [
+      { code: "def begruesse(name):\n    return f\"Hallo {name}!\"\n\nprint(begruesse(\"Mia\"))\nprint(begruesse(\"Jonas\"))\n", expect: "returnNotPrint" }, // Funktion gibt den Gruß mit return zurück, Aufruf im print
       { code: 'def begruesse(name):\n    # Gib hier eine Begrüßung mit dem Namen aus\n    pass\n\n# Ruf die Funktion mit zwei verschiedenen Namen auf\n', expect: "twoCalls" },
       { code: 'def begruesse(name):\n    pass\n\nbegruesse("Mia")\nbegruesse("Leo")\n', expect: "useName" },
       { code: 'def begruesse(name):\n    print("Hallo!")\n\nbegruesse("Mia")\nbegruesse("Leo")\n', expect: "useName" },
@@ -561,6 +587,8 @@ export default {
   "s3-l5": {
     right: ["def durchschnitt(a, b, c):\n    summe = a + b + c\n    return summe / 3\n\nprint(durchschnitt(2, 4, 6))\n"],
     wrong: [
+      { code: "def durchschnitt(a, b, c):\n    return (a + b + c) // 3\n\nprint(durchschnitt(2, 4, 6))\n", expect: "wrongValues" }, // ganzzahlige Division //
+      { code: "def durchschnitt(a, b, c):\n    return round((a + b + c) / 3)\n\nprint(durchschnitt(2, 4, 6))\n", expect: "wrongValues" }, // gerundet auf ganze Zahl
       {
         code: "def durchschnitt(a, b, c):\n    # Gib den Durchschnitt der drei Zahlen zurück\n    return 0\n\nprint(durchschnitt(2, 4, 6))\n",
         expect: "wrongValues",
@@ -576,7 +604,9 @@ export default {
   },
 
   "s3-l6": {
-    right: ['tier = {"art": "Hund", "name": "Bello", "alter": 4}\nprint(tier["name"], "ist", tier["alter"])\n'],
+    right: [
+      "held = {\"name\": \"Ada\", \"level\": 3}\nheld[\"farbe\"] = \"Lila\"\nprint(held[\"name\"])\nprint(held[\"farbe\"])\n", // drittes Paar nachträglich mit held[...] = ...
+      'tier = {"art": "Hund", "name": "Bello", "alter": 4}\nprint(tier["name"], "ist", tier["alter"])\n'],
     wrong: [
       { code: 'held = {"name": "Ada", "level": 3}\n# Ergänze ein drittes Paar und gib zwei Werte aus\n', expect: "fb.needDict" },
       { code: 'held = {"name": "Ada", "level": 3, "farbe": "Lila"}\nprint(held)\n', expect: "accessByKey" },
@@ -594,11 +624,13 @@ export default {
   "s3-boss3": {
     inputs: ["8", "rom", "jupiter", "x", "y"],
     right: [
+      "def pruefe(antwort, richtig):\n    if antwort == richtig:\n        return 1\n    else:\n        return 0\n\nkarten = [\n    {\"frage\": \"Wie viele Beine hat eine Spinne? \", \"antwort\": \"8\"},\n    {\"frage\": \"Hauptstadt von Frankreich? \", \"antwort\": \"paris\"},\n    {\"frage\": \"Farbe von Gras? \", \"antwort\": \"grün\"},\n]\n\npunkte = 0\nfor karte in karten:\n    antwort = input(karte[\"frage\"])\n    punkte = punkte + pruefe(antwort, karte[\"antwort\"])\n\nprint(\"Punkte:\", punkte, \"von\", len(karten))\nprint(\"Danke fürs Mitspielen!\")\n", // Abschiedszeile nach dem Punktestand
       quizFn("if antwort == richtig:\n        return 1\n    return 0") + quizCards(3),
       quizFn("return int(antwort == richtig)") + quizCards(4),
       quizFn('if antwort.lower() == richtig:\n        print("Super!")\n        return 1\n    else:\n        print("Schade")\n        return 0') + quizCards(3),
     ],
     wrong: [
+      { code: "def pruefe(antwort, richtig):\n    if antwort == \"8\":\n        return 1\n    else:\n        return 0\n\nkarten = [\n    {\"frage\": \"Wie viele Beine hat eine Spinne? \", \"antwort\": \"8\"},\n    {\"frage\": \"Hauptstadt von Frankreich? \", \"antwort\": \"paris\"},\n    {\"frage\": \"Farbe von Gras? \", \"antwort\": \"grün\"},\n]\n\npunkte = 0\nfor karte in karten:\n    antwort = input(karte[\"frage\"])\n    punkte = punkte + pruefe(antwort, karte[\"antwort\"])\n\nprint(\"Punkte:\", punkte, \"von\", len(karten))\n", expect: "returnOne" }, // vergleicht mit festem Wert
       { code: quizFn("# Gib 1 zurück, wenn die Antwort stimmt, sonst 0\n    return 0") + quizCards(1), expect: "threeCards" },
       { code: quizFn("return 0") + quizCards(3), expect: "returnOne" },
       { code: quizFn("return 1") + quizCards(3), expect: "returnZero" },
@@ -706,6 +738,7 @@ export default {
       },
     ],
     expertRight: [
+      "def caesar(text, versatz):\n    ergebnis = \"\"\n    for z in text:\n        if \"A\" <= z <= \"Z\":\n            n = ord(z) + versatz\n            if n > 90:\n                n = n - 26\n            if n < 65:\n                n = n + 26\n            ergebnis = ergebnis + chr(n)\n        else:\n            ergebnis = ergebnis + z\n    return ergebnis\n\nprint(caesar(\"HALLO WELT\", 3))\n", // Bonus ohne %, mit if über Z hinaus
       py`
         def caesar(text, v):
             out = ""
@@ -792,6 +825,7 @@ export default {
     ],
     expertRight: ["temps = [21, 25, 19, 28, 23, 24]\nprint(round(sum(temps) / len(temps), 1))\nn = 0\nfor t in temps:\n    if t > 22:\n        n += 1\nprint(n)\n"],
     expertWrong: [
+      { code: "temps = [21, 25, 19, 28, 23, 24]\nschnitt = round(sum(temps) / len(temps), 1)\ntage = 0\nfor t in temps:\n    if t < 22:\n        tage += 1\nprint(tage, \"von\", len(temps) - 2)\n", expect: "rounded" }, // Zähler zählt nicht (falsche Bedingung < 22), Durchschnitt 23.3 nicht dabei
       {
         code: "temps = [21, 25, 19, 28, 23, 24]\nprint(round(sum(temps) / len(temps), 1))\nn = 0\nfor t in temps:\n    if t > 24:\n        n += 1\nprint(n)\n",
         expect: "count4",
@@ -968,7 +1002,9 @@ export default {
     ],
   },
   "d-8": {
-    right: ["from drone import *\nwhile not at_goal():\n    if not front_clear():\n        turn_left()\n    else:\n        move()\n"],
+    right: [
+      "from drone import *\nwhile not at_goal():\n    if not front_clear():\n        turn_left()\n    move()\n", // ohne else: bei Wand drehen, dann immer fliegen
+      "from drone import *\nwhile not at_goal():\n    if not front_clear():\n        turn_left()\n    else:\n        move()\n"],
     wrong: [
       { code: "from drone import *\n\n# Lumo soll selbst entscheiden: weiterfliegen oder abbiegen?\nmove()\n", expect: "fb.needWhile" },
       { code: "from drone import *\nwhile not at_goal():\n    if front_clear():\n        move()\n", expect: "error:DroneError" },
@@ -982,6 +1018,7 @@ export default {
   },
   "d-10": {
     right: [
+      "from drone import *\n\ndef turn_right():\n    turn_left()\n    turn_left()\n    turn_left()\n\nplan = [\"vor\", \"vor\", \"rechts\", \"vor\", \"vor\", \"links\", \"vor\", \"vor\"]\n\nfor schritt in plan:\n    if schritt == \"vor\":\n        move()\n    if schritt == \"links\":\n        turn_left()\n    if schritt == \"rechts\":\n        turn_right()\n", // drei einzelne if
       'from drone import *\ndef turn_right():\n    for i in range(3):\n        turn_left()\nplan = ["vor", "vor", "rechts", "vor", "vor", "links", "vor", "vor"]\nfor s in plan:\n    if s == "links":\n        turn_left()\n    elif s == "rechts":\n        turn_right()\n    else:\n        move()\n',
     ],
     wrong: [
@@ -1001,6 +1038,7 @@ export default {
   },
   "d-9": {
     right: [
+      "from drone import *\n\nwhile not at_goal():\n    turn_left()\n    turn_left()\n    turn_left()\n    while not front_clear():\n        turn_left()\n    move()\n", // Rechte-Hand-Regel ohne eigenes turn_right (dreimal links)
       "from drone import *\ndef turn_right():\n    turn_left()\n    turn_left()\n    turn_left()\nwhile not at_goal():\n    turn_left()\n    while not front_clear():\n        turn_right()\n    move()\n",
     ],
     wrong: [

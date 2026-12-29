@@ -48,6 +48,13 @@ const CHAR_FIX = {
 };
 const SMART_DOUBLE = /[„“”‟«»]/;
 const SMART_SINGLE = /[‘’‚‛]/;
+// Befehle, die erst nach einem Import da sind: Name → Zeile, die dafür oben fehlt
+const NEEDS_IMPORT = {};
+for (const n of ["move", "turn_left", "collect", "front_clear", "on_crystal", "at_goal"]) NEEDS_IMPORT[n] = "from drone import *";
+for (const n of ["pixel", "fill", "clear", "screen", "note", "drum", "rest", "tempo"]) NEEDS_IMPORT[n] = `from station import ${n}`;
+for (const n of ["randint", "choice", "shuffle", "randrange"]) NEEDS_IMPORT[n] = `from random import ${n}`;
+NEEDS_IMPORT.sleep = "from time import sleep";
+NEEDS_IMPORT.sqrt = "from math import sqrt";
 const MODULES = ["random", "math", "time", "string", "datetime", "station", "drone"];
 
 // ---------------------------------------------------------------------------
@@ -153,6 +160,45 @@ function splitTop(m, from, to, sep = ",") {
   return parts;
 }
 
+// Tippfehler-Abstand: Buchstabe zu viel, zu wenig, falsch oder zwei vertauscht zählt je 1
+function distance(a, b) {
+  const d = Array.from({ length: a.length + 1 }, (_, i) => [i]);
+  for (let j = 0; j <= b.length; j++) d[0][j] = j;
+  for (let i = 1; i <= a.length; i++) {
+    for (let j = 1; j <= b.length; j++) {
+      d[i][j] = Math.min(d[i - 1][j] + 1, d[i][j - 1] + 1, d[i - 1][j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+      if (i > 1 && j > 1 && a[i - 1] === b[j - 2] && a[i - 2] === b[j - 1]) d[i][j] = Math.min(d[i][j], d[i - 2][j - 2] + 1);
+    }
+  }
+  return d[a.length][b.length];
+}
+
+// Welches Python-Wort am Zeilenanfang war gemeint? (whlie, fro, dfe, improt …) null, wenn keins naheliegt.
+// Der Rest der Zeile entscheidet mit: Blöcke enden mit „:“, zu from gehört import, zu for ein in.
+function meantKeyword(word, code) {
+  if (/^else?if$/.test(word) || word === "elsif") return "elif";
+  if (word.length < 2 || CASE_WORDS.includes(word)) return null;
+  const rest = code.slice(code.indexOf(word) + word.length);
+  const colon = /:$/.test(code);
+  const fits = {
+    if: colon, elif: colon, while: colon, class: colon, except: colon, with: colon,
+    for: /\bin\b/.test(rest),
+    def: /\(/.test(rest) && colon,
+    else: /^\s*:$/.test(rest), try: /^\s*:$/.test(rest), finally: /^\s*:$/.test(rest),
+    from: /\bimport\b/.test(rest),
+    import: /^\s+[\p{L}_]/u.test(rest) && !colon,
+    return: /\S/.test(rest) && !colon,
+    pass: !rest.trim(), break: !rest.trim(), continue: !rest.trim(),
+  };
+  let best = null;
+  for (const kw of CASE_WORDS) {
+    const d = distance(word.toLowerCase(), kw);
+    if (!fits[kw] || d > (kw.length > 3 ? 2 : 1) || (d >= kw.length - 1 && !/^(fi|iff|lf)$/.test(word))) continue;
+    if (!best || d < best.d) best = { kw, d };
+  }
+  return best && best.kw;
+}
+
 const indentOf = (s) => s.match(/^[ \t]*/)[0];
 const isBlank = (s) => /^\s*(#.*)?$/.test(s);
 const esc = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
@@ -218,6 +264,19 @@ function definedAt(c, name) {
     if (res.some((re) => re.test(m))) return i + 1;
   }
   return 0;
+}
+
+// for-Zeilen, in deren Block die Fehlerzeile steht
+function enclosingLoops(c) {
+  let depth = indentOf(c.text).length;
+  const heads = [];
+  for (const i of previousCode(c)) {
+    const ind = indentOf(c.lines[i]).length;
+    if (ind >= depth) continue;
+    depth = ind;
+    if (/^\s*for\b/.test(c.lines[i])) heads.push(c.lines[i]);
+  }
+  return heads;
 }
 
 // Erstes Vorkommen eines Wortes außerhalb von Texten
@@ -369,6 +428,44 @@ const SYNTAX_RULES = [
     return null;
   },
 
+  // else punkte < 100:  → else hat keine Bedingung
+  (c) => {
+    const m = maskedCode(c).match(/^(\s*)else\s+(?!if\b)[^:\s][^:]*:$/);
+    if (!m) return null;
+    return { key: "errx.elseCond", spot: { from: m[1].length, to: m[1].length + 4 }, fix: lineFix(c, splice(c.text, m[1].length, m[1].length + 4, "elif")) };
+  },
+
+  // Tippfehler im Befehlswort am Zeilenanfang: whlie, fro, dfe, retrun, improt, esle
+  (c) => {
+    if (!/^(invalid syntax|expected ':'|expected 'except' or 'finally' block)/.test(c.message)) return null;
+    const m = c.masked.match(new RegExp(`^(\\s*)(${ID})(?!\\s*=)`, "u"));
+    if (!m || definedAt(c, m[2])) return null;
+    const kw = meantKeyword(m[2], maskedCode(c));
+    if (!kw) return null;
+    return { key: "errx.didYouMean", params: [kw], spot: { from: m[1].length, to: m[0].length }, fix: lineFix(c, splice(c.text, m[1].length, m[0].length, kw)) };
+  },
+
+  // Kommazahl mit Komma, wo Python darüber stolpert: preis = 2,05 · if preis > 2,50:
+  (c) => {
+    if (!/^(leading zeros in decimal|invalid syntax|expected ':')/.test(c.message) || !c.col) return null;
+    const at = c.masked[c.col - 1] === "," ? c.col - 1 : c.col - 2;
+    const a = c.masked.slice(0, at).match(/(?<![\p{L}\p{N}_.])\d+$/u);
+    const b = c.masked[at] === "," && c.masked.slice(at + 1).match(/^\d+(?![\p{L}\p{N}_.])/u);
+    if (!a || !b) return null;
+    const good = `${a[0]}.${b[0]}`;
+    return { key: "errx.decimalComma", params: [good], spot: { from: a.index, to: at + 1 + b[0].length }, fix: lineFix(c, splice(c.text, at, at + 1, ".")) };
+  },
+
+  // 3 x 4, preis x menge: Malzeichen aus der Schule
+  (c) => {
+    if (!/^invalid syntax/.test(c.message)) return null;
+    const m = c.masked.match(/(?<=[\p{L}\p{N}_)]\s+)[xX](?=\s+[\p{L}\p{N}_(])/u);
+    if (!m || definedAt(c, m[0])) return null;
+    const words = [c.masked.slice(0, m.index).match(/[\p{L}\p{N}_)]+(?=\s*$)/u)[0], c.masked.slice(m.index + 1).match(/[\p{L}\p{N}_(]+/u)[0]];
+    if (words.some((w) => KEYWORDS.has(w))) return null;
+    return { key: "errx.timesX", spot: { from: m.index, to: m.index + 1 }, fix: lineFix(c, splice(c.text, m.index, m.index + 1, "*")) };
+  },
+
   // => =< =! <>
   (c) => {
     const m = c.masked.match(/=>|=<|=!|<>/);
@@ -417,7 +514,12 @@ const SYNTAX_RULES = [
   (c) => {
     const code = maskedCode(c);
     if (!/^\s*for\b/.test(code)) return null;
-    let m = code.match(new RegExp(`^(\\s*for\\s+${ID}(?:\\s*,\\s*${ID})*)\\s+(?!in\\b)(?=\\S)`, "u"));
+    let m = code.match(/^(\s*for\s+\S+\s+)(ni|im|on|un|inn|en)(?=\s)/); // for i ni range(3)
+    if (m && !/\bin\b/.test(code)) {
+      const from = m[1].length;
+      return { key: "errx.didYouMean", params: ["in"], spot: { from, to: m[0].length }, fix: lineFix(c, splice(c.text, from, m[0].length, "in")) };
+    }
+    m = code.match(new RegExp(`^(\\s*for\\s+${ID}(?:\\s*,\\s*${ID})*)\\s+(?!in\\b)(?=\\S)`, "u"));
     if (m && !/\bin\b/.test(code)) {
       return { key: "errx.forIn", spot: { from: m[0].length, to: m[0].length }, fix: lineFix(c, splice(c.text, m[0].length, m[0].length, "in ")) };
     }
@@ -615,6 +717,40 @@ const RUNTIME_RULES = [
     return { key: "errx.foreignWord", params: [c.name, py], spot: { from: at, to: at + c.name.length }, fix: lineFix(c, splice(c.text, at, at + c.name.length, py)) };
   },
 
+  // NameError: Befehl der Station, der Drohne oder von random ohne Import
+  (c) => {
+    if (c.type !== "NameError" || !NEEDS_IMPORT[c.name] || definedAt(c, c.name)) return null;
+    const at = findWord(c, c.name);
+    if (at < 0 || !/^\s*\(/.test(c.masked.slice(at + c.name.length))) return null;
+    const spot = { from: at, to: at + c.name.length };
+    const module = NEEDS_IMPORT[c.name].split(" ")[1];
+    // import random steht schon da: Dann fehlt nur der Modulname davor
+    if (c.lines.some((l) => new RegExp(`^\\s*import\\s+${module}\\s*(#.*)?$`).test(l))) {
+      const good = `${module}.${c.name}`;
+      return { key: "errx.didYouMean", params: [good], spot, fix: lineFix(c, splice(c.text, at, at + c.name.length, good)) };
+    }
+    return { key: "errx.forgotImport", params: [NEEDS_IMPORT[c.name]], spot, fix: { line: 1, text: NEEDS_IMPORT[c.name], insert: true } };
+  },
+
+  // NameError: Tippfehler bei einem Wort, das allein stehen kann (breka, retrun(x))
+  (c) => {
+    if (c.type !== "NameError" || !c.name || definedAt(c, c.name)) return null;
+    const m = maskedCode(c).match(new RegExp(`^(\\s*)${esc(c.name)}(?=\\s*(?:\\(|$))`, "u"));
+    const kw = m && meantKeyword(c.name, maskedCode(c));
+    if (!kw || (c.suggestion && distance(c.name, c.suggestion) <= distance(c.name, kw))) return null;
+    const spot = { from: m[1].length, to: m[0].length };
+    return { key: "errx.didYouMean", params: [kw], spot, fix: lineFix(c, splice(c.text, spot.from, spot.to, kw)) };
+  },
+
+  // for song in song: → gemeint ist die Liste, nicht der Name davor
+  (c) => {
+    const m = c.type === "NameError" && c.name && c.masked.match(new RegExp(`^\\s*for\\s+${esc(c.name)}\\s+in\\s+(?=${esc(c.name)}\\s*:)`, "u"));
+    if (!m) return null;
+    const spot = { from: m[0].length, to: m[0].length + c.name.length };
+    if (!c.suggestion) return { key: "errx.nameUnknown", params: [c.name], spot };
+    return { key: "errx.didYouMean", params: [c.suggestion], spot, fix: lineFix(c, splice(c.text, spot.from, spot.to, c.suggestion)) };
+  },
+
   // NameError / AttributeError / ImportError mit Pythons Vorschlag
   (c) => {
     if (!c.suggestion || !["NameError", "AttributeError", "ImportError"].includes(c.type)) return null;
@@ -639,6 +775,13 @@ const RUNTIME_RULES = [
     const at = findWord(c, c.name);
     const spot = at >= 0 ? { from: at, to: at + c.name.length } : undefined;
     const def = definedAt(c, c.name);
+    // punkte: 5 statt punkte = 5 – Python meldet dort nichts, der Name bleibt aber leer
+    const colon = new RegExp(`^(\\s*${esc(c.name)})\\s*:\\s*(?=\\S)`, "u");
+    const row = def ? -1 : c.lines.findIndex((l) => colon.test(mask(l).masked));
+    if (row >= 0) {
+      const text = c.lines[row].replace(colon, "$1 = ");
+      return { key: "errx.colonAssign", params: [c.name, text.trim()], spot, fix: { line: row + 1, text } };
+    }
     if (def > c.line) return { key: "errx.usedBefore", params: [c.name, def], spot };
     // punkte = punkte + 50 ohne Startwert: der Name bekommt seinen ersten Wert erst in dieser Zeile
     if (def === c.line) return { key: /^\s/.test(c.text) ? "errx.noStartLoop" : "errx.noStart", params: [c.name, `${c.name} = 0`], spot };
@@ -647,7 +790,9 @@ const RUNTIME_RULES = [
     const open = call ? call.index + call[0].length - 1 : -1;
     const close = open >= 0 ? matching(c.masked, open) : -1;
     const arg = close > 0 && open < at && at < close ? splitTop(c.masked, open + 1, close).find(([a, b]) => a <= at && at < b) : null;
-    if (arg && new RegExp(`^\\s*${ID}\\s*$`, "u").test(c.text.slice(arg[0], arg[1]))) {
+    // In einer Schleife über eine Liste ist eher deren Variable gemeint: for song in songs: print(lied)
+    const inListLoop = c.name === c.name.toLowerCase() && enclosingLoops(c).some((l) => !/\brange\s*\(/.test(l));
+    if (arg && !inListLoop && new RegExp(`^\\s*${ID}\\s*$`, "u").test(c.text.slice(arg[0], arg[1]))) {
       const good = `"${c.name}"`;
       return { key: "errx.needQuotes", params: [c.name, good], spot, fix: lineFix(c, splice(c.text, at, at + c.name.length, good)) };
     }
@@ -661,6 +806,18 @@ const RUNTIME_RULES = [
     const at = findWord(c, m[1]);
     const good = m[1].toLowerCase();
     return { key: "errx.moduleCase", params: [good], spot: at >= 0 ? { from: at, to: at + m[1].length } : undefined, fix: at >= 0 ? lineFix(c, splice(c.text, at, at + m[1].length, good)) : undefined };
+  },
+
+  // preis = 2,50 legt zwei Werte ab, gerechnet wird erst später damit
+  (c) => {
+    if (c.type !== "TypeError" || !/\btuple\b|multiply sequence/.test(c.message)) return null;
+    for (let i = 0; i < c.lines.length; i++) {
+      const m = mask(c.lines[i]).masked.match(new RegExp(`^(\\s*${ID}\\s*=\\s*)(\\d+),(\\d+)(?=\\s*$)`, "u"));
+      if (!m) continue;
+      const good = `${m[2]}.${m[3]}`;
+      return { key: "errx.decimalComma", params: [good], fix: { line: i + 1, text: splice(c.lines[i], m[1].length, m[0].length, good) } };
+    }
+    return null;
   },
 
   // None statt Wert (liste = liste.sort())

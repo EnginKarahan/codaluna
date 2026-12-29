@@ -43,12 +43,19 @@ const PATTERNS = [
   [["TypeError"], /takes from \d+ to (\d+) positional arguments? but (\d+) (?:were|was) given/, "errx.tooManyArgs"],
   [["TypeError"], /^'float' object cannot be interpreted as an integer/, "errx.floatAsInt"],
   [["TypeError"], /missing (\d+) required positional arguments?/, "errx.missingArgs"],
+  [["TypeError"], /takes exactly (?:one|\d+) arguments? \(0 given\)|expected at least 1 argument, got 0|missing required argument/, "errx.missingArgs"],
+  [["TypeError"], /takes exactly (one) argument \((\d+) given\)/, "errx.tooManyArgs"],
+  [["TypeError"], /expected at most (\d+) arguments?, got (\d+)/, "errx.tooManyArgs"],
   [["TypeError"], /^'(\w+)' object is not callable/, "errx.notCallable"],
   [["TypeError"], /^'(\w+)' object is not subscriptable/, "errx.notSubscriptable"],
   [["TypeError"], /^'(\w+)' object is not iterable/, "errx.notIterable"],
   [["TypeError"], /^can't multiply sequence by non-int of type '(\w+)'/, "errx.multiplySeq"],
   [["ValueError"], /^invalid literal for int\(\) with base 10: (.*)$/, "errx.intParse"],
   [["ValueError"], /^could not convert string to float: (.*)$/, "errx.floatParse"],
+  [["ValueError"], /^list\.(?:remove|index)\(x\): x not in list|^(.+) is not in list$/, "errx.notInList"],
+  [["ValueError"], /^(?:max|min)\(\) (?:arg is an empty sequence|iterable argument is empty)/, "errx.emptyList"],
+  [["ValueError"], /^empty range (?:for|in) rand/, "errx.emptyRange"],
+  [["IndexError"], /^Cannot choose from an empty sequence|^pop from empty list/, "errx.emptyList"],
   [["IndexError"], /index out of range/, "errx.index"],
   [["KeyError"], /^(.+)$/, "errx.key"],
   [["UnboundLocalError"], /local variable '(\w+)'/, "errx.unboundLocal"],
@@ -79,7 +86,7 @@ function patternHint(type, message) {
   for (const [types, re, key] of PATTERNS) {
     if (!types.includes(type)) continue;
     const m = message.match(re);
-    if (m) return { key, params: m.slice(1), groups: m.slice(1) };
+    if (m) return { key, params: m.slice(1).map((g) => (g === "one" ? "1" : g)), groups: m.slice(1) };
   }
   return null;
 }

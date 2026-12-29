@@ -168,7 +168,8 @@ pueden empezar por una cifra.</p>`,
 <code>*</code> en lugar de «×» y <code>/</code> en lugar de «÷».</p>
 
 <p><b>Importante:</b> los números se escriben sin comillas. Si no, Python los trata como
-texto y no calcula (¡<code>"5" + "3"</code> daría <code>"53"</code> en vez de <code>8</code>!).</p>
+texto y no calcula (¡<code>"5" + "3"</code> daría <code>"53"</code> en vez de <code>8</code>!).
+Los decimales se escriben con punto: <code>2.5</code>.</p>
 
 <pre><code>horas = 3
 por_hora = 12
@@ -482,6 +483,7 @@ Ojo: <code>==</code> pregunta «¿es igual?», mientras que un solo <code>=</cod
       threeCompares: "Necesitas al menos tres comparaciones, por ejemplo con <code>&gt;</code>, <code>&lt;</code> y <code>==</code>.",
       printResults: "Muestra el resultado de cada comparación con <code>print(…)</code>.",
       needFalse: "Al menos una comparación debe dar <code>False</code>, por ejemplo <code>print(5 == 6)</code>.",
+      sameCompare: "Es siempre la misma comparación. Prueba comparaciones <b>distintas</b>, por ejemplo una con <code>&gt;</code> y otra con <code>==</code>.",
     },
     expert: {
       html: `
@@ -529,6 +531,7 @@ Con comas puedes mezclar texto y números dentro de <code>print</code>.</p>`,
       print("Sacas un", numero)
     `,
     feedback: {
+      exact16: "Un dado va del 1 al 6, y cada uno de esos números tiene que poder salir. Revisa los dos números entre paréntesis: <code>random.randint(1, 6)</code>.",
       useRandint: "Usa <code>random.randint(1, 6)</code> para obtener un número al azar.",
       range16: "El número del dado debe estar entre 1 y 6 y aparecer al final de la salida.",
       notRandom: "El número sale siempre igual. Muestra el resultado de <code>random.randint(1, 6)</code>.",
@@ -720,6 +723,7 @@ el bucle sigue <i>para siempre</i>. No te preocupes: Codaluna se da cuenta y det
     `,
     feedback: {
       countdown: "La salida debe contar hacia atrás del 10 al 1, con un número por línea.",
+      untilOne: "Tu cuenta atrás llega hasta 0, pero debe parar en 1. ¿Qué condición todavía se cumple con 1 y ya no con 0?",
       finalLine: "Después del bucle, muestra también «¡Despegue! 🚀», <b>sin</b> sangría, para que salga una sola vez.",
     },
     expert: {
@@ -1026,6 +1030,7 @@ exterior «Hacia la derecha».</p>`,
       twoCalls: 'Llama a la función dos veces, cada vez en su propia línea: <code>saludar("Mia")</code>.',
       useName:
         'Tu función debe mostrar el nombre que recibe. Sustituye <code>pass</code> por un <code>print</code> con <code>nombre</code>, por ejemplo <code>print(f"¡Hola, {nombre}!")</code>.',
+      returnNotPrint: "Tu función prepara el saludo, pero lo devuelve con <code>return</code>. Aquí tiene que <b>mostrarlo</b> ella misma: usa <code>print(…)</code> en lugar de <code>return</code>. Para qué sirve <code>return</code> lo verás en la próxima lección.",
       differentNames: "Usa dos nombres <b>distintos</b>.",
     },
     expert: {
@@ -1470,13 +1475,19 @@ pixel(7, 4, "dorado")</code></pre>
       for y in range(10, 15):
           pixel(7, y, "marrón")
           pixel(8, y, "marrón")
-      # Copa
-      for y in range(3, 10):
-          for x in range(4, 12):
-              pixel(x, y, "verde")
+      # Copa: cada bucle dibuja líneas horizontales
+      for x in range(6, 10):
+          pixel(x, 4, "verde")
+      for x in range(5, 11):
+          pixel(x, 5, "verde")
+          pixel(x, 6, "verde")
+      for x in range(4, 12):
+          pixel(x, 7, "verde")
+          pixel(x, 8, "verde")
+          pixel(x, 9, "verde")
       # Manzanas
-      pixel(6, 5, "rojo")
-      pixel(9, 7, "rojo")
+      pixel(6, 6, "rojo")
+      pixel(9, 8, "rojo")
     `,
     feedback: {
       usePixel: 'Enciende píxeles con <code>pixel(x, y, "color")</code>; para eso, arriba del todo va <code>from station import pixel</code>.',
@@ -1570,6 +1581,7 @@ y averigua con un bucle cuántos días hizo <b>más de 22 grados</b>.</p>`,
       `,
       feedback: {
         useRound: "Redondea con <code>round(…, 1)</code>.",
+        rounded: "Muestra también el promedio redondeado. Con un decimal son 23.3 grados.",
         countLoop: "Cuenta con un bucle <code>for</code> y un <code>if</code> cuántos valores son mayores que 22.",
         count4: "Hubo 4 días de más de 22 grados (25, 28, 23 y 24).",
       },

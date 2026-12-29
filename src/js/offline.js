@@ -4,12 +4,42 @@ import { t } from "/src/js/i18n.js";
 import { logError } from "/src/js/telemetry.js";
 
 const RELOAD_KEY = "pyquest.coiReload";
+const IOS_KEY = "pyquest.iosHint";
+const isFirefox = /firefox\//i.test(navigator.userAgent);
 
-export function initOffline(el) {
+// Den Browser bitten, den Fortschritt nicht von selbst zu löschen (etwa wenn der Speicher knapp wird).
+// Firefox fragt dafür nach. Deshalb dort nur, wenn jemand ausdrücklich offline arbeiten will.
+export function keepStorage({ asked = false } = {}) {
+  if (!navigator.storage || !navigator.storage.persist || (isFirefox && !asked)) return;
+  navigator.storage.persist().catch(() => {});
+}
+
+// Safari auf iPhone und iPad löscht Daten von Seiten, die länger nicht besucht wurden, und eine App auf
+// dem Home-Bildschirm hat dort einen eigenen Speicher. Liefert einmal true, wenn das zu sagen ist.
+export function wantsIosHint() {
+  const ios = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+  if (!ios || navigator.standalone || window.matchMedia("(display-mode: standalone)").matches) return false;
+  try {
+    if (localStorage.getItem(IOS_KEY)) return false;
+    localStorage.setItem(IOS_KEY, "1");
+  } catch (_) {
+    return false; // ohne Speicher sagt schon der Hinweis „Dein Browser speichert nichts“, was los ist
+  }
+  return true;
+}
+
+// onUpdate: eine neue Fassung der App hat übernommen, die offene Seite läuft noch mit der alten
+export function initOffline(el, { onUpdate } = {}) {
   if (!("serviceWorker" in navigator)) {
     if (el.offlineBtn) el.offlineBtn.hidden = true;
     return;
   }
+  // Beim ersten Besuch übernimmt der Service Worker die Seite ebenfalls, das ist aber keine neue Fassung
+  let controlled = !!navigator.serviceWorker.controller;
+  navigator.serviceWorker.addEventListener("controllerchange", () => {
+    if (controlled && onUpdate) onUpdate();
+    controlled = true;
+  });
   navigator.serviceWorker
     .register("/sw.js")
     .then(watchInstall)
@@ -107,6 +137,7 @@ function showToast(text, ms) {
 }
 
 async function prepareOffline(el) {
+  keepStorage({ asked: true });
   try {
     const reg = await Promise.race([
       navigator.serviceWorker.ready,

@@ -1,5 +1,5 @@
 # Codaluna – Apache-Konfiguration (All-Inkl)
-# HTTPS/„HTTPS erzwingen" bitte im KAS-Panel der Subdomain aktivieren.
+# HTTPS/„HTTPS erzwingen" ist im KAS-Panel der Subdomain aktiviert (http leitet mit 301 weiter).
 
 # ---- MIME-Typen ----
 AddType application/wasm .wasm
@@ -26,6 +26,8 @@ AddCharset utf-8 .js .mjs .css .html .json .webmanifest
   # muss deren Adresse bei connect-src ergänzen. serve.py liest diese Zeile mit.
   Header set Content-Security-Policy "default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self'; worker-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'self'"
   Header set X-Content-Type-Options "nosniff"
+  # Browser rufen die Seite 180 Tage lang nur noch über HTTPS auf (gilt nur für diese Subdomain)
+  Header set Strict-Transport-Security "max-age=15552000"
   Header set Referrer-Policy "strict-origin-when-cross-origin"
 
   # Service Worker, Startseite und Konfiguration immer frisch prüfen (Updates kommen sofort an)

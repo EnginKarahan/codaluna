@@ -68,6 +68,12 @@ export function hasKey(key) {
   return resolve(key) !== undefined;
 }
 
+// Wie t(), auf Geräten ohne Tastatur aber die Fassung „….touch“ (ohne Tastenkürzel), falls es eine gibt.
+export function tDevice(key) {
+  const touch = window.matchMedia("(hover: none) and (pointer: coarse)").matches;
+  return t(touch && hasKey(key + ".touch") ? key + ".touch" : key);
+}
+
 // t("schluessel", {param: wert}) – mit Fallback und {param}-Interpolation.
 export function t(key, params) {
   let s = resolve(key);

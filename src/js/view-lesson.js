@@ -3,9 +3,12 @@
 import { t } from "/src/js/i18n.js";
 import { SANDBOX_ID } from "/src/js/course.js";
 import { lumo } from "/src/js/companion.js";
-import { icon } from "/src/js/icons.js";
+import { icon, hydrateIcons } from "/src/js/icons.js";
 import { sceneHtml } from "/src/js/scene.js";
 import { mountPicture } from "/src/js/picture.js";
+
+// Weich scrollen, außer das Gerät ist auf wenig Bewegung gestellt
+export const scrollBehavior = () => (window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth");
 
 // ctx: { course, progress, id, hintsShown, expertOpen,
 //        onSelect(id), onHint(), onExpertToggle(open), onExpertSolution(), onTry(code) }
@@ -113,7 +116,7 @@ export function renderLessonPane(pane, ctx) {
   const nextEl = pane.querySelector("#next-lesson");
   if (nextEl) nextEl.onclick = () => ctx.onSelect(next.lesson.id);
   const jump = pane.querySelector(".story-jump");
-  if (jump) jump.onclick = () => pane.querySelector(".task").scrollIntoView({ behavior: "smooth", block: "start" });
+  if (jump) jump.onclick = () => pane.querySelector(".task").scrollIntoView({ behavior: scrollBehavior(), block: "start" });
   if (lesson.picture) mountPicture(pane, lesson.picture, ctx.onTry);
   addTryButtons(pane, ctx.onTry);
 }
@@ -140,4 +143,5 @@ function renderSandbox(pane) {
     <div class="lesson-head"><span class="lesson-kicker sandbox">${t("sandbox.kicker")}</span></div>
     <h1>${t("sandbox.title")}</h1>
     <div class="lesson-body">${t("sandbox.intro")}</div>`;
+  hydrateIcons(pane);
 }

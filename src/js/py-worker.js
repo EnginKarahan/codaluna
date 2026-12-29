@@ -182,6 +182,12 @@ function run(msg) {
   let analysis = null;
   let tests = null;
   let expertTests = null;
+  if (!result.ok && !result.internal) {
+    // Auch nach Fehler, Grenze oder Stopp: Die Analyse kennt oft den Grund (while front_clear: ohne Klammern)
+    try {
+      analysis = parse(rt.analyze(msg.code, null));
+    } catch (_) {}
+  }
   if (result.ok) {
     self.postMessage({ type: "phase", id: runId, phase: "verify" });
     try {

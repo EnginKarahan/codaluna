@@ -10,9 +10,9 @@
 // Strategie: App-Dateien und Vendor aus dem Cache (offline-first), sonst Netz.
 // Auf localhost immer zuerst das Netz, damit Änderungen beim Entwickeln sofort sichtbar sind.
 // Jede Antwort bekommt COOP/COEP/CORP, falls der Server sie nicht setzt – damit
-// SharedArrayBuffer (input(), Stop) auch auf Hosts ohne eigene Header funktioniert.
+// SharedArrayBuffer (input(), Stopp) auch auf Hosts ohne eigene Header funktioniert.
 
-const VERSION = "6da34e4901"; // wird von tools/sw-version.mjs gesetzt
+const VERSION = "50b2a76676"; // wird von tools/sw-version.mjs gesetzt
 const CORE_CACHE = `pyquest-core-${VERSION}`;
 const VENDOR_CACHE = "pyquest-vendor-p0.26.4-cm5.65.16-v1";
 // Der Server schickt "Vary: User-Agent". Ohne ignoreVary passt kein Eintrag, den addAll() ohne diese
@@ -113,7 +113,8 @@ const CORE = [
   "/content/i18n/season-1.es.js",
 ];
 
-// Große, selten geänderte Dateien: beim ersten Gebrauch bzw. über "Für offline vorbereiten"
+// Große, selten geänderte Dateien. Editor und Schriften (klein) kommen schon beim Installieren dazu,
+// Python (rund 10 MB) erst beim ersten Gebrauch bzw. über "Für offline vorbereiten".
 const VENDOR = [
   "/vendor/pyodide/pyodide.mjs",
   "/vendor/pyodide/pyodide.asm.js",
@@ -136,9 +137,25 @@ self.addEventListener("install", (e) => {
     caches
       .open(CORE_CACHE)
       .then((c) => c.addAll(CORE.map((u) => new Request(u, { cache: "no-cache" }))))
+      .then(cacheSmallVendor)
       .then(() => self.skipWaiting())
   );
 });
+
+// Beim ersten Besuch lädt die Seite Editor und Schriften, bevor der Service Worker zusieht. Ohne diesen
+// Schritt fehlten sie beim nächsten Start ohne Netz. Klappt eine Datei nicht, scheitert die Installation
+// daran nicht: Sie kommt dann beim nächsten Gebrauch in den Cache.
+async function cacheSmallVendor() {
+  const cache = await caches.open(VENDOR_CACHE);
+  const small = VENDOR.filter((u) => !u.startsWith("/vendor/pyodide/"));
+  await Promise.all(
+    small.map(async (u) => {
+      try {
+        if (!(await cache.match(u, MATCH))) await cache.add(u);
+      } catch (_) {}
+    })
+  );
+}
 
 self.addEventListener("activate", (e) => {
   e.waitUntil(

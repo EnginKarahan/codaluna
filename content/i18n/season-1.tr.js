@@ -167,7 +167,8 @@ rakamla başlayamaz.</p>`,
 “÷” yerine de <code>/</code> kullanılır.</p>
 
 <p><b>Önemli:</b> Sayıları tırnaksız yaz. Yoksa Python onları metin sanır ve hesap yapmaz
-(<code>"5" + "3"</code> işleminin sonucu <code>8</code> değil, <code>"53"</code> olur!).</p>
+(<code>"5" + "3"</code> işleminin sonucu <code>8</code> değil, <code>"53"</code> olur!).
+Ondalık sayılar noktayla yazılır: <code>2.5</code>.</p>
 
 <pre><code>saat = 3
 saat_basina = 12
@@ -402,6 +403,7 @@ print(5 == 6)   # False</code></pre>
       threeCompares: `En az üç karşılaştırma gerekiyor, örneğin <code>&gt;</code>, <code>&lt;</code> ve <code>==</code> ile.`,
       printResults: `Her karşılaştırmanın sonucunu <code>print(…)</code> ile yazdır.`,
       needFalse: `Karşılaştırmalardan en az biri <code>False</code> çıkmalı, örneğin <code>print(5 == 6)</code>.`,
+      sameCompare: `Hepsi aynı karşılaştırma. <b>Farklı</b> karşılaştırmalar dene, örneğin biri <code>&gt;</code>, biri <code>==</code> ile.`,
     },
     expert: {
       html: `
@@ -521,6 +523,7 @@ dahil). <code>import random</code> satırını programın en üstüne bir kez ya
       print("Attığın sayı:", zar)
     `,
     feedback: {
+      exact16: `Zarda 1'den 6'ya kadar sayılar vardır ve her biri gelebilmelidir. Parantez içindeki iki sayıyı kontrol et: <code>random.randint(1, 6)</code>.`,
       useRandint: `Rastgele bir sayı için <code>random.randint(1, 6)</code> kullan.`,
       range16: `Zarda gelen sayı 1 ile 6 arasında olmalı ve çıktının en sonunda yer almalı.`,
       notRandom: `Sayı her seferinde aynı çıkıyor. <code>random.randint(1, 6)</code> ile gelen sonucu yazdır.`,
@@ -710,6 +713,7 @@ değişmeli. Burada <code>sayi</code> her turda küçülüyor. Böyle bir deği�
     `,
     feedback: {
       countdown: `Çıktı 10'dan 1'e kadar geriye saymalı, her satırda bir sayı olacak şekilde.`,
+      untilOne: `Geri sayımın 0'a kadar iniyor, oysa 1'de durmalı. Hangi koşul 1'de hâlâ doğru, 0'da artık doğru değil?`,
       finalLine: `Döngüden sonra bir de “Kalkış! 🚀” yazdır. Yalnızca bir kez görünmesi için bu satır girintili <b>olmamalı</b>.`,
     },
     expert: {
@@ -1015,6 +1019,7 @@ dene.</p>`,
     feedback: {
       twoCalls: `Fonksiyonu her biri ayrı satırda olmak üzere iki kez çağır: <code>selamla("Mia")</code>.`,
       useName: `Fonksiyonun, aldığı ismi yazdırmalı. <code>pass</code> satırını <code>isim</code> içeren bir <code>print</code> ile değiştir, örneğin <code>print(f"Merhaba {isim}!")</code>.`,
+      returnNotPrint: `Fonksiyonun selamı hazırlıyor ama onu <code>return</code> ile geri veriyor. Burada metni kendisi <b>yazdırmalı</b>: <code>return</code> yerine <code>print(…)</code> kullan. <code>return</code> ne işe yarar, bir sonraki derste göreceksin.`,
       differentNames: `İki <b>farklı</b> isim kullan.`,
     },
     expert: {
@@ -1456,13 +1461,19 @@ bir renk koduyla verebilirsin. <code>"siyah"</code> bir pikseli yeniden söndür
       for y in range(10, 15):
           pixel(7, y, "kahverengi")
           pixel(8, y, "kahverengi")
-      # Yapraklar
-      for y in range(3, 10):
-          for x in range(4, 12):
-              pixel(x, y, "yeşil")
+      # Yapraklar: Her döngü yatay çizgiler çizer
+      for x in range(6, 10):
+          pixel(x, 4, "yeşil")
+      for x in range(5, 11):
+          pixel(x, 5, "yeşil")
+          pixel(x, 6, "yeşil")
+      for x in range(4, 12):
+          pixel(x, 7, "yeşil")
+          pixel(x, 8, "yeşil")
+          pixel(x, 9, "yeşil")
       # Elmalar
-      pixel(6, 5, "kırmızı")
-      pixel(9, 7, "kırmızı")
+      pixel(6, 6, "kırmızı")
+      pixel(9, 8, "kırmızı")
     `,
     feedback: {
       usePixel: `Pikselleri <code>pixel(x, y, "renk")</code> ile yak. Bunun için en üstte <code>from station import pixel</code> satırı olmalı.`,
@@ -1558,6 +1569,7 @@ ve bir döngüyle kaç gün sıcaklığın <b>22 derecenin üstünde</b> olduğu
       `,
       feedback: {
         useRound: `<code>round(…, 1)</code> ile yuvarla.`,
+        rounded: `Yuvarlanmış ortalamayı da yazdır. Virgülden sonra bir basamakla 23.3 derece eder.`,
         countLoop: `Kaç değerin 22'nin üstünde olduğunu bir <code>for</code> döngüsü ve bir <code>if</code> ile say.`,
         count4: `22 derecenin üstünde 4 gün vardı (25, 28, 23 ve 24).`,
       },

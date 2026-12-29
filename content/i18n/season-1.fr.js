@@ -171,7 +171,8 @@ valeur de départ 100, augmente-la ensuite de 50 et affiche-la à la fin. Le ré
 <code>*</code> au lieu de « × » et <code>/</code> au lieu de « ÷ ».</p>
 
 <p><b>Important :</b> les nombres s'écrivent sans guillemets. Sinon, Python les traite comme du
-texte et ne calcule pas (<code>"5" + "3"</code> donnerait <code>"53"</code> au lieu de <code>8</code> !).</p>
+texte et ne calcule pas (<code>"5" + "3"</code> donnerait <code>"53"</code> au lieu de <code>8</code> !).
+Les nombres décimaux s'écrivent avec un point : <code>2.5</code>.</p>
 
 <pre><code>heures = 3
 par_heure = 12
@@ -417,6 +418,7 @@ Attention : <code>==</code> demande « est-ce égal ? », alors qu'un seul <code
         "Il te faut au moins trois comparaisons, par exemple avec <code>&gt;</code>, <code>&lt;</code> et <code>==</code>.",
       printResults: "Affiche le résultat de chaque comparaison avec <code>print(…)</code>.",
       needFalse: "Au moins une comparaison doit donner <code>False</code>, par exemple <code>print(5 == 6)</code>.",
+      sameCompare: "C'est chaque fois la même comparaison. Essaies-en des <b>différentes</b>, par exemple une avec <code>&gt;</code> et une avec <code>==</code>.",
     },
     expert: {
       html: `
@@ -537,6 +539,7 @@ Avec une virgule, tu peux mélanger texte et nombre dans <code>print</code>.</p>
       print("Le dé tombe sur", nombre)
     `,
     feedback: {
+      exact16: "Un dé va de 1 à 6, et chacun de ces nombres doit pouvoir sortir. Vérifie les deux nombres entre parenthèses : <code>random.randint(1, 6)</code>.",
       useRandint: "Utilise <code>random.randint(1, 6)</code> pour obtenir un nombre au hasard.",
       range16: "Le nombre du dé doit être compris entre 1 et 6 et se trouver à la fin de l'affichage.",
       notRandom: "Le nombre est toujours le même. Affiche le résultat de <code>random.randint(1, 6)</code>.",
@@ -730,6 +733,7 @@ et de même <code>nombre += 1</code>. Les deux sont corrects.</p>`,
     `,
     feedback: {
       countdown: "L'affichage doit compter à rebours de 10 à 1 – un nombre par ligne.",
+      untilOne: "Ton compte à rebours va jusqu'à 0, mais il doit s'arrêter à 1. Quelle condition est encore vraie à 1, mais plus à 0 ?",
       finalLine: "Après la boucle, affiche encore « Décollage ! 🚀 » – <b>sans</b> indentation, pour que ça n'apparaisse qu'une fois.",
     },
     expert: {
@@ -1042,6 +1046,7 @@ extérieure « Virage à droite ».</p>`,
     feedback: {
       twoCalls: `Appelle la fonction deux fois, chaque fois sur sa propre ligne : <code>saluer("Mia")</code>.`,
       useName: `Ta fonction doit afficher le prénom qu'elle reçoit. Remplace <code>pass</code> par un <code>print</code> avec <code>prenom</code>, par exemple <code>print(f"Salut {prenom} !")</code>.`,
+      returnNotPrint: "Ta fonction prépare le message, mais elle le renvoie avec <code>return</code>. Ici, elle doit l'<b>afficher</b> elle-même : utilise <code>print(…)</code> à la place de <code>return</code>. Tu découvriras à quoi sert <code>return</code> dans la prochaine leçon.",
       differentNames: "Prends deux prénoms <b>différents</b>.",
     },
     expert: {
@@ -1490,13 +1495,19 @@ défi bonus.</p>`,
       for y in range(10, 15):
           pixel(7, y, "marron")
           pixel(8, y, "marron")
-      # Feuillage
-      for y in range(3, 10):
-          for x in range(4, 12):
-              pixel(x, y, "vert")
+      # Feuillage : chaque boucle dessine des lignes horizontales
+      for x in range(6, 10):
+          pixel(x, 4, "vert")
+      for x in range(5, 11):
+          pixel(x, 5, "vert")
+          pixel(x, 6, "vert")
+      for x in range(4, 12):
+          pixel(x, 7, "vert")
+          pixel(x, 8, "vert")
+          pixel(x, 9, "vert")
       # Pommes
-      pixel(6, 5, "rouge")
-      pixel(9, 7, "rouge")
+      pixel(6, 6, "rouge")
+      pixel(9, 8, "rouge")
     `,
     feedback: {
       usePixel: `Allume des pixels avec <code>pixel(x, y, "couleur")</code> – pour ça, il faut <code>from station import pixel</code> tout en haut.`,
@@ -1594,6 +1605,7 @@ et trouve avec une boucle combien de jours il a fait <b>plus de 22 degrés</b>.<
       `,
       feedback: {
         useRound: "Arrondis avec <code>round(…, 1)</code>.",
+        rounded: "Affiche aussi la moyenne arrondie. Avec une décimale, cela fait 23.3 degrés.",
         countLoop: "Compte avec une boucle <code>for</code> et un <code>if</code> combien de valeurs dépassent 22.",
         count4: "Il a fait plus de 22 degrés pendant 4 jours (25, 28, 23 et 24).",
       },
